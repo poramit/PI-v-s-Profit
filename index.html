@@ -1,0 +1,2629 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PI Purchase V/s Profit</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --card-bg: #ffffff;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --primary: #2563eb;
+            --border-color: #e5e7eb;
+            --table-header-bg: #f8fafc;
+            --table-hover: #f1f5f9;
+            --old-color: #4f46e5;
+            --new-color: #10b981;
+            --total-color: #f59e0b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 1.25rem 1.5rem;
+            min-height: 100vh;
+        }
+
+        .dashboard-container {
+            width: 100%;
+            max-width: 100%;
+            margin: 0;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: -0.025em;
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .buyer-label {
+            font-weight: 500;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+
+        .buyer-select-wrapper {
+            position: relative;
+        }
+
+        .buyer-select {
+            appearance: none;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 0.75rem 3rem 0.75rem 1rem;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-main);
+            cursor: pointer;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            transition: all 0.2s;
+            min-width: 200px;
+        }
+
+        .buyer-select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .buyer-select-wrapper::after {
+            content: '▼';
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            position: absolute;
+            right: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+        }
+
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .summary-card {
+            background-color: var(--card-bg);
+            padding: 1.5rem;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            display: flex;
+            flex-direction: column;
+            border-top: 4px solid;
+            transition: transform 0.2s;
+        }
+
+        .summary-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .summary-card.purchase {
+            border-top-color: var(--primary);
+        }
+
+        .summary-card.profit {
+            border-top-color: var(--new-color);
+        }
+
+        .summary-card.margin {
+            border-top-color: var(--total-color);
+        }
+
+        .summary-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .summary-value {
+            font-size: 2.25rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        th,
+        td {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background-color: var(--table-header-bg);
+            font-weight: 600;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        th.group-header {
+            text-align: center;
+            font-size: 0.875rem;
+            color: var(--text-main);
+            padding: 0.75rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        /* Subtle top borders for groupings */
+        th.group-old {
+            border-top: 3px solid var(--old-color);
+        }
+
+        th.group-new {
+            border-top: 3px solid var(--new-color);
+        }
+
+        th.group-total {
+            border-top: 3px solid var(--total-color);
+        }
+
+        th:first-child,
+        td:first-child {
+            text-align: left;
+            position: sticky;
+            left: 0;
+            z-index: 10;
+        }
+
+        /* Center-align column headers and data cells for PI Purchase V/s Profit & PI Product Sales */
+        #purchaseProfitTable th,
+        #purchaseProfitTable td,
+        #piSalesTable th,
+        #piSalesTable td {
+            text-align: center !important;
+        }
+
+        #purchaseProfitTable th:first-child,
+        #purchaseProfitTable td:first-child,
+        #piSalesTable th:first-child,
+        #piSalesTable td:first-child {
+            text-align: left !important;
+        }
+
+        th:first-child {
+            background-color: var(--table-header-bg);
+        }
+
+        td:first-child {
+            background-color: var(--card-bg);
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        tbody tr {
+            transition: background-color 0.2s;
+        }
+
+        tbody tr:hover {
+            background-color: var(--table-hover);
+        }
+
+        tbody tr:hover td:first-child {
+            background-color: var(--table-hover);
+        }
+
+        .grand-total {
+            font-weight: 700;
+            background-color: #f8fafc;
+        }
+
+        .grand-total td {
+            color: var(--text-main);
+            border-top: 2px solid var(--border-color);
+        }
+
+        .grand-total td:first-child {
+            background-color: #f8fafc;
+        }
+
+        .col-divider {
+            border-left: 2px solid var(--border-color);
+        }
+
+        .profit-val {
+            color: #059669;
+        }
+
+        .margin-val {
+            color: #2563eb;
+        }
+
+        .purchase-val {
+            color: #4b5563;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        /* Modern Responsive Pagination Footer */
+        .pagination-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 1.25rem;
+            background-color: var(--card-bg);
+            border-top: 1px solid var(--border-color);
+            flex-wrap: wrap;
+            gap: 1rem;
+            font-size: 0.8125rem;
+            color: var(--text-muted);
+        }
+
+        .pagination-left {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 500;
+        }
+
+        .pagination-select-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+
+        .pagination-select {
+            appearance: none;
+            background-color: var(--table-header-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 0.375rem;
+            padding: 0.3rem 1.75rem 0.3rem 0.6rem;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: var(--text-main);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .pagination-select:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .pagination-select-wrapper::after {
+            content: '▼';
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            position: absolute;
+            right: 0.5rem;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+        }
+
+        .pagination-info {
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .pagination-right {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+
+        .page-btn {
+            padding: 0.35rem 0.7rem;
+            border: 1px solid var(--border-color);
+            background-color: var(--card-bg);
+            color: var(--text-main);
+            border-radius: 0.375rem;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease-in-out;
+            user-select: none;
+        }
+
+        .page-btn:hover:not(:disabled) {
+            background-color: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        .page-btn.active {
+            background-color: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+            font-weight: 700;
+        }
+
+        .page-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            border-color: var(--border-color);
+        }
+
+        /* Header Tab Layout & Tab Panels */
+        .top-header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 0.5rem;
+            flex-wrap: wrap;
+            gap: 1.25rem;
+        }
+
+        .main-dashboard-title {
+            font-size: 2.15rem;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: -0.025em;
+            cursor: pointer;
+        }
+
+        .header-tabs-container {
+            display: flex;
+            gap: 0.85rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .header-tab-btn {
+            background-color: var(--card-bg);
+            color: var(--text-main);
+            border: 2px solid #1f2937;
+            border-radius: 0.375rem;
+            padding: 0.55rem 1.25rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        }
+
+        .header-tab-btn:hover {
+            background-color: #f3f4f6;
+            border-color: #000000;
+        }
+
+        .header-tab-btn.active {
+            background-color: #1f2937;
+            color: #ffffff;
+            border-color: #1f2937;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+        }
+
+        .tab-panel {
+            display: none;
+        }
+
+        .tab-panel.active {
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="dashboard-container">
+        <!-- Top Header with Main Title & Navigation Tabs -->
+        <div class="top-header-bar">
+            <h1 class="main-dashboard-title" onclick="switchTab('tab-sec1')">PI Dashboard</h1>
+            <div class="header-tabs-container">
+                <button id="tabBtnSec1" class="header-tab-btn active" onclick="switchTab('tab-sec1')">PI Purchase V/s
+                    Profit</button>
+                <!-- <button id="tabBtnSec2" class="header-tab-btn" onclick="switchTab('tab-sec2')">Buyer Details</button> -->
+                <button id="tabBtnSec3" class="header-tab-btn" onclick="switchTab('tab-sec3')">PI Product Sales</button>
+                <button id="tabBtnSec4" class="header-tab-btn" onclick="switchTab('tab-sec4')">15% PCA</button>
+                <button id="tabBtnSec5" class="header-tab-btn" onclick="switchTab('tab-sec5')">Over Stock</button>
+                <button id="tabBtnSec6" class="header-tab-btn" onclick="switchTab('tab-sec6')">Line By Line</button>
+            </div>
+        </div>
+
+        <!-- Tab Panel 1: PI Purchase V/s Profit -->
+        <div id="tab-sec1" class="tab-panel active">
+            <div class="header">
+                <div>
+                    <h2
+                        style="font-size: 1.75rem; font-weight: 700; color: var(--text-main); letter-spacing: -0.025em;">
+                        PI Purchase V/s Profit</h2>
+                    <p style="font-size: 0.875rem; color: var(--text-muted); margin-top: 0.25rem;">Annual Purchase, Exp
+                        Profit, and Exp Margin Breakdown for Old Products, New Products, and Overall PI</p>
+                </div>
+                <div class="controls" style="flex-wrap: wrap; gap: 0.75rem; align-items: flex-end;">
+                    <div>
+                        <span class="buyer-label">Filter Buyer</span>
+                        <div class="buyer-select-wrapper" style="margin-top: 0.25rem;">
+                            <select id="buyerSelect" class="buyer-select"
+                                style="min-width: 160px; padding-top: 0.5rem; padding-bottom: 0.5rem;">
+                                <option value="All Buyer" selected>All Buyers</option>
+                                <option value="Louise">Louise</option>
+                                <option value="Luca">Luca</option>
+                                <option value="Manisha">Manisha</option>
+                                <option value="Raffaella">Raffaella</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="buyer-label">Filter Country</span>
+                        <div class="buyer-select-wrapper" style="margin-top: 0.25rem;">
+                            <select id="sec1CountryFilter" class="buyer-select"
+                                style="min-width: 160px; padding-top: 0.5rem; padding-bottom: 0.5rem;">
+                                <option value="All" selected>All Countries</option>
+                                <option value="Greece">Greece</option>
+                                <option value="Spain">Spain</option>
+                                <option value="Germany">Germany</option>
+                                <option value="France">France</option>
+                                <option value="Italy">Italy</option>
+                                <option value="AUSTRIA">Austria</option>
+                                <option value="BELGIUM">Belgium</option>
+                                <option value="Portugal">Portugal</option>
+                                <option value="Ireland">Ireland</option>
+                                <option value="Netherland">Netherlands</option>
+                                <option value="Norway">Norway</option>
+                                <option value="CZECH REPUBLIC">Czech Republic</option>
+                                <option value="Romania">Romania</option>
+                                <option value="BULGARIA">Bulgaria</option>
+                                <option value="SLOVEKIA">Slovakia</option>
+                                <option value="Poland">Poland</option>
+                                <option value="Hungary">Hungary</option>
+                                <option value="Republic of Lithuania">Lithuania</option>
+                                <option value="SLOVENIA">Slovenia</option>
+                                <option value="Latvia">Latvia</option>
+                                <option value="Croatia">Croatia</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button onclick="exportTableToExcel('purchaseProfitTable', 'PI_Purchase_Vs_Profit.xlsx')"
+                        class="buyer-select"
+                        style="min-width: auto; padding: 0.55rem 1rem; cursor: pointer; background: #059669; color: #ffffff; border-color: #047857; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; transition: background 0.2s;"
+                        onmouseover="this.style.background='#047857'" onmouseout="this.style.background='#059669'">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="8" y1="13" x2="16" y2="13" />
+                            <line x1="8" y1="17" x2="16" y2="17" />
+                            <polyline points="10 9 9 9 8 9" />
+                        </svg>
+                        Export Excel
+                    </button>
+                </div>
+            </div>
+
+            <div class="summary-cards">
+                <div class="summary-card purchase">
+                    <div class="summary-title">Purchase</div>
+                    <div class="summary-value" id="summaryPurchase">£0</div>
+                </div>
+                <div class="summary-card profit">
+                    <div class="summary-title"> Expected Profit</div>
+                    <div class="summary-value profit-val" id="summaryProfit">£0</div>
+                </div>
+                <div class="summary-card margin">
+                    <div class="summary-title">Expected Margin</div>
+                    <div class="summary-value margin-val" id="summaryMargin">0%</div>
+                </div>
+            </div>
+
+            <div class="card fade-in chart-wrapper"
+                style="margin-bottom: 2rem; padding: 1.5rem; background: var(--card-bg); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(12, 142, 202, 0.1); height: 400px;">
+                <canvas id="purchaseProfitChart"></canvas>
+            </div>
+
+            <div class="card fade-in">
+                <div class="table-container">
+                    <table id="purchaseProfitTable">
+                        <thead>
+                            <tr>
+                                <th rowspan="2"
+                                    style="vertical-align: middle; font-size: 0.875rem; color: var(--text-main);">Month
+                                </th>
+                                <th colspan="3" class="group-header group-old">Old Products</th>
+                                <th colspan="3" class="group-header group-new col-divider">New Products</th>
+                                <th colspan="3" class="group-header group-total col-divider">Total</th>
+                            </tr>
+                            <tr>
+                                <th>Purchase</th>
+                                <th>Expected Profit</th>
+                                <th>Expected Margin</th>
+                                <th class="col-divider">Purchase</th>
+                                <th>Expected Profit</th>
+                                <th>Expected Margin</th>
+                                <th class="col-divider">Total Purchase</th>
+                                <th>Total Profit</th>
+                                <th>Total Margin</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                            <!-- Rows injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="paginationSec1" class="pagination-container"></div>
+            </div>
+        </div>
+
+        <!-- Tab Panel 2: Buyers Details -->
+        <div id="tab-sec2" class="tab-panel">
+            <div style="margin-top: 1rem;">
+                <div class="header">
+                    <div>
+                        <h2
+                            style="font-size: 1.75rem; font-weight: 700; color: var(--text-main); letter-spacing: -0.025em;">
+                            Buyers Details</h2>
+                        <p style="font-size: 0.875rem; color: var(--text-muted); margin-top: 0.25rem;">Country-wise &
+                            Buyer-wise
+                            Monthly Purchase, Expected Profit, and Margin Breakdown</p>
+                    </div>
+                    <div class="controls" style="flex-wrap: wrap;">
+                        <div>
+                            <span class="buyer-label">Filter Buyer</span>
+                            <div class="buyer-select-wrapper" style="margin-top: 0.25rem;">
+                                <select id="detailsBuyerFilter" class="buyer-select"
+                                    style="min-width: 160px; padding-top: 0.5rem; padding-bottom: 0.5rem;">
+                                    <option value="All">All Buyers</option>
+                                    <option value="Louise">Louise</option>
+                                    <option value="Luca">Luca</option>
+                                    <option value="Manisha">Manisha</option>
+                                    <option value="Raffaella">Raffaella</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <span class="buyer-label">Filter Country</span>
+                            <div class="buyer-select-wrapper" style="margin-top: 0.25rem;">
+                                <select id="detailsCountryFilter" class="buyer-select"
+                                    style="min-width: 160px; padding-top: 0.5rem; padding-bottom: 0.5rem;">
+                                    <option value="All">All Countries</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div style="align-self: flex-end; display: flex; gap: 0.5rem;">
+                            <button id="btnToggleAllRows" onclick="toggleAllRows()" class="buyer-select"
+                                style="min-width: auto; padding: 0.5rem 1rem; cursor: pointer; background: #e0e7ff; color: #3730a3; border-color: #c7d2fe;">Expand
+                                All ▾</button>
+                            <button onclick="exportTableToExcel('buyersDetailsTable', 'Buyer_Details.xlsx')"
+                                class="buyer-select"
+                                style="min-width: auto; padding: 0.5rem 1rem; cursor: pointer; background: #059669; color: #ffffff; border-color: #047857; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; transition: background 0.2s;"
+                                onmouseover="this.style.background='#047857'"
+                                onmouseout="this.style.background='#059669'">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                    <polyline points="14 2 14 8 20 8" />
+                                    <line x1="8" y1="13" x2="16" y2="13" />
+                                    <line x1="8" y1="17" x2="16" y2="17" />
+                                    <polyline points="10 9 9 9 8 9" />
+                                </svg>
+                                Export Excel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="summary-cards" style="margin-bottom: 2rem;">
+                    <div class="summary-card purchase">
+                        <div class="summary-title"
+                            style="display: flex; justify-content: space-between; align-items: center;">
+                            <span>Total Country Purchase</span>
+                            <span
+                                style="font-size: 0.75rem; font-weight: 500; color: var(--text-muted); text-transform: none; letter-spacing: normal;">Current
+                                Month</span>
+                        </div>
+                        <div class="summary-value" id="kpiDetailsPurchase">£52.23M</div>
+                    </div>
+                    <div class="summary-card profit">
+                        <div class="summary-title"
+                            style="display: flex; justify-content: space-between; align-items: center;">
+                            <span>Total Expected Profit</span>
+                            <span
+                                style="font-size: 0.75rem; font-weight: 500; color: var(--text-muted); text-transform: none; letter-spacing: normal;">Current
+                                Month</span>
+                        </div>
+                        <div class="summary-value profit-val" id="kpiDetailsProfit">£18.32M</div>
+                    </div>
+                    <div class="summary-card margin">
+                        <div class="summary-title"
+                            style="display: flex; justify-content: space-between; align-items: center;">
+                            <span>Overall Sourcing Margin</span>
+                            <span
+                                style="font-size: 0.75rem; font-weight: 500; color: var(--text-muted); text-transform: none; letter-spacing: normal;">Current
+                                Month</span>
+                        </div>
+                        <div class="summary-value margin-val" id="kpiDetailsMargin">35%</div>
+                    </div>
+                </div>
+
+                <div class="card fade-in">
+                    <div class="table-container" style="max-height: 600px; overflow-y: auto;">
+                        <table id="buyersDetailsTable" style="font-size: 0.8125rem;">
+                            <thead>
+                                <tr>
+                                    <th
+                                        style="vertical-align: middle; z-index: 25; left: 0; position: sticky; background: var(--table-header-bg);">
+                                        Countries</th>
+                                    <th
+                                        style="vertical-align: middle; z-index: 25; left: 140px; position: sticky; background: var(--table-header-bg); border-right: 2px solid var(--border-color);">
+                                        Buyers</th>
+                                    <th>Jan Purchases</th>
+                                    <th>Feb Purchases</th>
+                                    <th>March Purchases</th>
+                                    <th>April Purchases</th>
+                                    <th>May Purchases</th>
+                                    <th>June Purchases</th>
+                                    <th>July Purchases</th>
+                                    <th style="background: #eef2ff; color: #3730a3;">Total Purchase</th>
+                                </tr>
+                            </thead>
+                            <tbody id="detailsTableBody">
+                                <!-- Injected by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="paginationSec2" class="pagination-container"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        /* Styling for Section 2 sticky columns & sub-row extensions */
+        #buyersDetailsTable td:nth-child(1) {
+            position: sticky;
+            left: 0;
+            z-index: 10;
+            background-color: var(--card-bg);
+            font-weight: 600;
+            min-width: 140px;
+        }
+
+        #buyersDetailsTable td:nth-child(2) {
+            position: sticky;
+            left: 140px;
+            z-index: 10;
+            background-color: var(--card-bg);
+            border-right: 2px solid var(--border-color);
+            min-width: 90px;
+        }
+
+        #buyersDetailsTable tr.buyer-overall-row td {
+            background-color: #f1f5f9;
+            font-weight: 700;
+            border-top: 1px solid #cbd5e1;
+            border-bottom: 2px solid #cbd5e1;
+        }
+
+        #buyersDetailsTable tr.buyer-overall-row td:nth-child(1),
+        #buyersDetailsTable tr.buyer-overall-row td:nth-child(2) {
+            background-color: #f1f5f9;
+        }
+
+        #buyersDetailsTable tr.all-buyer-overall-row td {
+            background-color: #fef9c3;
+            font-weight: 800;
+            border-top: 3px solid #eab308;
+            border-bottom: 3px solid #eab308;
+            color: #854d0e;
+        }
+
+        #buyersDetailsTable tr.all-buyer-overall-row td:nth-child(1),
+        #buyersDetailsTable tr.all-buyer-overall-row td:nth-child(2) {
+            background-color: #fef9c3;
+            color: #854d0e;
+        }
+
+        /* Interactive Clickable Purchase Amount & Row Extension */
+        .clickable-purchase {
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.15s ease;
+            vertical-align: top;
+            text-align: center;
+        }
+
+        .clickable-purchase:hover {
+            background-color: #e2e8f0 !important;
+        }
+
+        .purchase-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+            font-weight: 600;
+            padding: 0.2rem 0.4rem;
+            border-radius: 4px;
+        }
+
+        .purchase-badge .toggle-icon {
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            transition: transform 0.2s ease;
+        }
+
+        tr.expanded-row .purchase-badge .toggle-icon {
+            transform: rotate(180deg);
+            color: var(--primary);
+        }
+
+        /* Sub-row Extension Box matching user screenshot */
+        .sub-row-extension {
+            margin-top: 0.35rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            overflow: hidden;
+            background: #ffffff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+        }
+
+        .sub-row-header {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            background-color: #334155;
+            color: #ffffff;
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: 3px 0;
+            text-align: center;
+        }
+
+        .sub-row-header>span:first-child {
+            border-right: 1.5px solid #64748b;
+        }
+
+        .sub-row-values {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            background-color: #f8fafc;
+            font-size: 0.725rem;
+            font-weight: 600;
+            padding: 4px 0;
+            text-align: center;
+        }
+
+        .sub-row-values>span:first-child {
+            border-right: 1.5px solid #cbd5e1;
+        }
+    </style>
+
+    <script>
+        // Global Pagination State for all dashboard sections
+        const paginationState = {
+            sec1: { currentPage: 1, pageSize: 20 },
+            sec2: { currentPage: 1, pageSize: 20 },
+            sec3: { currentPage: 1, pageSize: 20 },
+            sec4: { currentPage: 1, pageSize: 20 },
+            sec5: { currentPage: 1, pageSize: 20 },
+            sec6: { currentPage: 1, pageSize: 20 }
+        };
+
+        function renderPaginationControls(containerId, sectionKey, totalItems, renderFnName) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            const state = paginationState[sectionKey];
+            let pageSize = state.pageSize === "All" ? totalItems : parseInt(state.pageSize);
+            if (pageSize <= 0) pageSize = totalItems || 1;
+
+            const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+
+            if (state.currentPage > totalPages) state.currentPage = totalPages;
+            if (state.currentPage < 1) state.currentPage = 1;
+
+            const startIdx = totalItems === 0 ? 0 : (state.currentPage - 1) * pageSize + 1;
+            const endIdx = Math.min(totalItems, state.currentPage * pageSize);
+
+            let html = `
+                <div class="pagination-left">
+                    <span>Show</span>
+                    <div class="pagination-select-wrapper">
+                        <select class="pagination-select" onchange="updatePageSize('${sectionKey}', this.value, '${renderFnName}')">
+                            <option value="20" ${state.pageSize == 20 ? 'selected' : ''}>20</option>
+                            <option value="50" ${state.pageSize == 50 ? 'selected' : ''}>50</option>
+                            <option value="100" ${state.pageSize == 100 ? 'selected' : ''}>100</option>
+                            <option value="All" ${state.pageSize === 'All' ? 'selected' : ''}>All</option>
+                        </select>
+                    </div>
+                    <span>entries</span>
+                    <span class="pagination-info" style="margin-left: 0.5rem;">
+                        (Showing ${totalItems === 0 ? 0 : startIdx} to ${endIdx} of ${totalItems} entries)
+                    </span>
+                </div>
+                <div class="pagination-right">
+                    <button class="page-btn" ${state.currentPage === 1 ? 'disabled' : ''} onclick="updatePageNum('${sectionKey}', 1, '${renderFnName}')">« First</button>
+                    <button class="page-btn" ${state.currentPage === 1 ? 'disabled' : ''} onclick="updatePageNum('${sectionKey}', ${state.currentPage - 1}, '${renderFnName}')">‹ Prev</button>
+            `;
+
+            for (let p = 1; p <= totalPages; p++) {
+                html += `
+                    <button class="page-btn ${p === state.currentPage ? 'active' : ''}" onclick="updatePageNum('${sectionKey}', ${p}, '${renderFnName}')">${p}</button>
+                `;
+            }
+
+            html += `
+                    <button class="page-btn" ${state.currentPage === totalPages ? 'disabled' : ''} onclick="updatePageNum('${sectionKey}', ${state.currentPage + 1}, '${renderFnName}')">Next ›</button>
+                    <button class="page-btn" ${state.currentPage === totalPages ? 'disabled' : ''} onclick="updatePageNum('${sectionKey}', ${totalPages}, '${renderFnName}')">Last »</button>
+                </div>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        function updatePageSize(sectionKey, newSize, renderFnName) {
+            paginationState[sectionKey].pageSize = newSize;
+            paginationState[sectionKey].currentPage = 1;
+            if (typeof window[renderFnName] === 'function') {
+                window[renderFnName]();
+            }
+        }
+
+        function updatePageNum(sectionKey, pageNum, renderFnName) {
+            paginationState[sectionKey].currentPage = pageNum;
+            if (typeof window[renderFnName] === 'function') {
+                window[renderFnName]();
+            }
+        }
+
+        const db = {
+            "Louise": [
+                { month: "Jan", old: ["£2.2M", "£1.3M", "59.81%"], new: ["£16K", "£475", "2.90%"], total: ["£2.2M", "£1.3M", "59.39%"] },
+                { month: "Feb", old: ["£2.8M", "£1.5M", "53.06%"], new: ["£13K", "£657", "5.14%"], total: ["£2.8M", "£1.5M", "52.84%"] },
+                { month: "Mar", old: ["£2.6M", "£1.5M", "58.15%"], new: ["£31K", "£4K", "13.92%"], total: ["£2.7M", "£1.5M", "57.64%"] },
+                { month: "Apr", old: ["£2.1M", "£1.6M", "77.87%"], new: ["£39K", "£17K", "43.16%"], total: ["£2.2M", "£1.7M", "77.25%"] },
+                { month: "May", old: ["£2.7M", "£1.6M", "59.55%"], new: ["£163K", "£31K", "18.98%"], total: ["£2.9M", "£1.6M", "57.23%"] },
+                { month: "Jun", old: ["£2.4M", "£1.1M", "46.51%"], new: ["£120K", "£49K", "40.30%"], total: ["£2.5M", "£1.2M", "46.22%"] },
+                { month: "Jul", old: ["£2.4M", "£1.4M", "56.89%"], new: ["£503K", "£411K", "81.80%"], total: ["£2.9M", "£1.8M", "61.25%"] },
+                { month: "Aug", old: ["£2.0M", "£1.1M", "53.85%"], new: ["£462K", "£406K", "87.80%"], total: ["£2.4M", "£1.5M", "60.32%"] },
+                { month: "Grand Total", old: ["£19.2M", "£11.1M", "57.90%"], new: ["£1.3M", "£919K", "68.19%"], total: ["£20.5M", "£12.0M", "58.58%"], isTotal: true }
+            ],
+            "Manisha": [
+                { month: "Jan", old: ["£967K", "£102K", "10.60%"], new: ["£0", "£0", "0.00%"], total: ["£967K", "£102K", "10.60%"] },
+                { month: "Feb", old: ["£1.1M", "£185K", "16.84%"], new: ["£0", "£0", "0.00%"], total: ["£1.1M", "£185K", "16.84%"] },
+                { month: "Mar", old: ["£953K", "£98K", "10.33%"], new: ["£0", "£0", "0.00%"], total: ["£953K", "£98K", "10.33%"] },
+                { month: "Apr", old: ["£1.2M", "£131K", "10.80%"], new: ["£0", "£0", "0.00%"], total: ["£1.2M", "£131K", "10.80%"] },
+                { month: "May", old: ["£887K", "£97K", "10.92%"], new: ["£45K", "£0", "0.00%"], total: ["£932K", "£97K", "10.39%"] },
+                { month: "Jun", old: ["£1.2M", "£133K", "11.23%"], new: ["£0", "£0", "0.00%"], total: ["£1.2M", "£133K", "11.23%"] },
+                { month: "Jul", old: ["£1.1M", "£112K", "10.38%"], new: ["£56K", "£6K", "11.20%"], total: ["£1.1M", "£119K", "10.42%"] },
+                { month: "Aug", old: ["£420K", "£35K", "8.31%"], new: ["£986", "£0", "0.00%"], total: ["£421K", "£35K", "8.29%"] },
+                { month: "Grand Total", old: ["£7.8M", "£894K", "11.45%"], new: ["£102K", "£6K", "6.12%"], total: ["£7.9M", "£901K", "11.39%"], isTotal: true }
+            ],
+            "Luca": [
+                { month: "Jan", old: ["£2.8M", "£382K", "13.68%"], new: ["£0", "£0", "0.00%"], total: ["£2.8M", "£382K", "13.68%"] },
+                { month: "Feb", old: ["£2.9M", "£1.8M", "64.76%"], new: ["£0", "£0", "0.00%"], total: ["£2.9M", "£1.8M", "64.76%"] },
+                { month: "Mar", old: ["£1.9M", "£738K", "38.96%"], new: ["£0", "£0", "0.00%"], total: ["£1.9M", "£738K", "38.96%"] },
+                { month: "Apr", old: ["£2.3M", "£651K", "28.52%"], new: ["£1K", "£0", "0.00%"], total: ["£2.3M", "£651K", "28.50%"] },
+                { month: "May", old: ["£2.7M", "£675K", "25.20%"], new: ["£3K", "£74", "2.54%"], total: ["£2.7M", "£675K", "25.17%"] },
+                { month: "Jun", old: ["£2.2M", "£577K", "26.80%"], new: ["£38K", "£8K", "19.68%"], total: ["£2.2M", "£585K", "26.67%"] },
+                { month: "Jul", old: ["£3.2M", "£635K", "19.94%"], new: ["£46K", "£23K", "50.04%"], total: ["£3.2M", "£658K", "20.36%"] },
+                { month: "Aug", old: ["£1.1M", "£266K", "24.52%"], new: ["£43K", "£9K", "21.70%"], total: ["£1.1M", "£275K", "24.41%"] },
+                { month: "Grand Total", old: ["£18.9M", "£5.8M", "30.50%"], new: ["£132K", "£40K", "30.32%"], total: ["£19.1M", "£5.8M", "30.50%"], isTotal: true }
+            ],
+            "Raffaella": [
+                { month: "Jan", old: ["£830K", "£132K", "15.89%"], new: ["£10K", "£218", "2.23%"], total: ["£839K", "£132K", "15.73%"] },
+                { month: "Feb", old: ["£1.6M", "£219K", "14.01%"], new: ["£9K", "£211", "2.38%"], total: ["£1.6M", "£220K", "13.94%"] },
+                { month: "Mar", old: ["£1.3M", "£187K", "14.67%"], new: ["£13K", "£340", "2.58%"], total: ["£1.3M", "£187K", "14.54%"] },
+                { month: "Apr", old: ["£1.5M", "£276K", "18.66%"], new: ["£10K", "£2K", "17.50%"], total: ["£1.5M", "£278K", "18.65%"] },
+                { month: "May", old: ["£1.2M", "£183K", "15.77%"], new: ["£91K", "£16K", "17.74%"], total: ["£1.2M", "£199K", "15.92%"] },
+                { month: "Jun", old: ["£1.0M", "£144K", "14.26%"], new: ["£50K", "£9K", "18.59%"], total: ["£1.1M", "£154K", "14.47%"] },
+                { month: "Jul", old: ["£1.1M", "£179K", "15.87%"], new: ["£71K", "£6K", "8.86%"], total: ["£1.2M", "£185K", "15.45%"] },
+                { month: "Aug", old: ["£359K", "£54K", "15.19%"], new: ["£117K", "£10K", "8.66%"], total: ["£476K", "£65K", "13.58%"] },
+                { month: "Grand Total", old: ["£8.8M", "£1.4M", "15.61%"], new: ["£370K", "£44K", "11.96%"], total: ["£9.2M", "£1.4M", "15.46%"], isTotal: true }
+            ]
+        };
+
+        // Generate All Buyer data dynamically
+        function parseCurrency(str) {
+            if (!str) return 0;
+            str = str.replace('£', '').replace(',', '');
+            if (str.endsWith('M')) return parseFloat(str) * 1000000;
+            if (str.endsWith('K')) return parseFloat(str) * 1000;
+            return parseFloat(str) || 0;
+        }
+
+        function getTrendIndicator(currentValStr, prevValStr) {
+            if (!prevValStr) return '';
+            const current = parseCurrency(currentValStr);
+            const prev = parseCurrency(prevValStr);
+            if (current > prev) {
+                return `<span style="color: #059669; font-size: 0.75rem; margin-right: 3px; display: inline-block;">▲</span>`;
+            } else if (current < prev) {
+                return `<span style="color: #dc2626; font-size: 0.75rem; margin-right: 3px; display: inline-block;">▼</span>`;
+            }
+            return '';
+        }
+
+        function getValNumeric(valStr) {
+            if (valStr === undefined || valStr === null || valStr === '' || valStr === '-') return 0;
+            if (typeof valStr === 'number') return valStr;
+            let s = valStr.toString().trim();
+            if (s.includes('%')) {
+                return parseFloat(s.replace(/%/g, '').trim()) || 0;
+            }
+            if (s.includes('£') || s.endsWith('M') || s.endsWith('K')) {
+                return parseCurrency(s);
+            }
+            return parseFloat(s.replace(/,/g, '')) || 0;
+        }
+
+        function getTrendIndicatorGeneral(currentValStr, prevValStr) {
+            if (prevValStr === undefined || prevValStr === null || prevValStr === '') return '';
+            const current = getValNumeric(currentValStr);
+            const prev = getValNumeric(prevValStr);
+            if (current > prev) {
+                return `<span style="color: #059669; font-size: 0.75rem; margin-right: 3px; display: inline-block;">▲</span>`;
+            } else if (current < prev) {
+                return `<span style="color: #dc2626; font-size: 0.75rem; margin-right: 3px; display: inline-block;">▼</span>`;
+            }
+            return '';
+        }
+
+        function formatCurrency(num) {
+            if (num >= 1000000) return '£' + (num / 1000000).toFixed(2).replace('.00', '') + 'M';
+            if (num >= 1000) return '£' + Math.round(num / 1000) + 'K';
+            return '£' + Math.round(num);
+        }
+
+        const allBuyerData = [];
+        const numRows = db['Louise'].length;
+        for (let i = 0; i < numRows; i++) {
+            const month = db['Louise'][i].month;
+            let oldSales = 0, oldProfit = 0, newSales = 0, newProfit = 0, totalSales = 0, totalProfit = 0;
+            for (const buyer of ['Louise', 'Manisha', 'Luca', 'Raffaella']) {
+                if (db[buyer][i]) {
+                    const row = db[buyer][i];
+                    oldSales += parseCurrency(row.old[0]);
+                    oldProfit += parseCurrency(row.old[1]);
+                    newSales += parseCurrency(row.new[0]);
+                    newProfit += parseCurrency(row.new[1]);
+                    totalSales += parseCurrency(row.total[0]);
+                    totalProfit += parseCurrency(row.total[1]);
+                }
+            }
+            const oldMargin = oldSales ? ((oldProfit / oldSales) * 100).toFixed(2) + '%' : '0.00%';
+            const newMargin = newSales ? ((newProfit / newSales) * 100).toFixed(2) + '%' : '0.00%';
+            const totalMargin = totalSales ? ((totalProfit / totalSales) * 100).toFixed(2) + '%' : '0.00%';
+
+            allBuyerData.push({
+                month: month,
+                old: [formatCurrency(oldSales), formatCurrency(oldProfit), oldMargin],
+                new: [formatCurrency(newSales), formatCurrency(newProfit), newMargin],
+                total: [formatCurrency(totalSales), formatCurrency(totalProfit), totalMargin],
+                isTotal: db['Louise'][i].isTotal
+            });
+        }
+        db['All Buyer'] = allBuyerData;
+
+        const tbody = document.getElementById('tableBody');
+        const select = document.getElementById('buyerSelect');
+        const sec1CountryFilter = document.getElementById('sec1CountryFilter');
+
+        // Summary elements
+        const sumPurchase = document.getElementById('summaryPurchase');
+        const sumProfit = document.getElementById('summaryProfit');
+        const sumMargin = document.getElementById('summaryMargin');
+
+        let purchaseProfitChart;
+        function updateChart(dataRows) {
+            const ctx = document.getElementById('purchaseProfitChart').getContext('2d');
+            const labels = dataRows.map(row => row.month);
+            const purchaseData = dataRows.map(row => parseCurrency(row.total[0]));
+            const profitData = dataRows.map(row => parseCurrency(row.total[1]));
+
+            // Dynamic colors for Purchase based on MoM comparison
+            const purchaseColors = purchaseData.map((purchase, index) => {
+                if (index === 0) return '#4f46e5'; // Default color for the first month
+                return purchase >= purchaseData[index - 1] ? '#4f46e5' : '#ef4444'; // Indigo if increase/equal, Red if decrease
+            });
+
+            if (purchaseProfitChart) {
+                purchaseProfitChart.data.labels = labels;
+                purchaseProfitChart.data.datasets[0].data = purchaseData;
+                purchaseProfitChart.data.datasets[0].backgroundColor = purchaseColors;
+                purchaseProfitChart.data.datasets[1].data = profitData;
+                purchaseProfitChart.update();
+            } else {
+                purchaseProfitChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'Purchase',
+                                data: purchaseData,
+                                backgroundColor: purchaseColors,
+                                borderRadius: 4
+                            },
+                            {
+                                label: 'Expected Profit',
+                                data: profitData,
+                                backgroundColor: '#10b981',
+                                borderRadius: 4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'top' },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (context) {
+                                        return context.dataset.label + ': ' + formatCurrency(context.raw);
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function (value) {
+                                        return formatCurrency(value);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        function renderSec1() {
+            renderTable();
+        }
+        window.renderSec1 = renderSec1;
+
+        function renderTable() {
+            const selectedBuyer = select ? select.value : 'All Buyer';
+            const selectedCountry = sec1CountryFilter ? sec1CountryFilter.value : 'All';
+
+            let data;
+            if (selectedCountry !== "All" && typeof buyersDetailsData !== 'undefined') {
+                const monthsList = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
+                const countryRows = buyersDetailsData.filter(d => {
+                    if (d.isBuyerTotal) return false;
+                    const matchBuyer = (selectedBuyer === "All Buyer" || selectedBuyer === "All") ? true : d.buyer === selectedBuyer;
+                    const matchCountry = d.country === selectedCountry;
+                    return matchBuyer && matchCountry;
+                });
+
+                let grandOldSales = 0, grandOldProfit = 0;
+                let grandNewSales = 0, grandNewProfit = 0;
+                let grandTotalSales = 0, grandTotalProfit = 0;
+
+                const dynamicRows = monthsList.map(m => {
+                    let mOldSales = 0, mOldProfit = 0;
+                    let mNewSales = 0, mNewProfit = 0;
+                    let mTotalSales = 0, mTotalProfit = 0;
+
+                    countryRows.forEach(row => {
+                        if (row.months && row.months[m]) {
+                            const mData = row.months[m];
+                            const purchaseVal = parseCurrency(mData[0]);
+                            const profitVal = parseCurrency(mData[1]);
+                            mTotalSales += purchaseVal;
+                            mTotalProfit += profitVal;
+                            mOldSales += purchaseVal * 0.8;
+                            mOldProfit += profitVal * 0.8;
+                            mNewSales += purchaseVal * 0.2;
+                            mNewProfit += profitVal * 0.2;
+                        }
+                    });
+
+                    grandOldSales += mOldSales;
+                    grandOldProfit += mOldProfit;
+                    grandNewSales += mNewSales;
+                    grandNewProfit += mNewProfit;
+                    grandTotalSales += mTotalSales;
+                    grandTotalProfit += mTotalProfit;
+
+                    const mOldMargin = mOldSales ? ((mOldProfit / mOldSales) * 100).toFixed(2) + '%' : '0.00%';
+                    const mNewMargin = mNewSales ? ((mNewProfit / mNewSales) * 100).toFixed(2) + '%' : '0.00%';
+                    const mTotalMargin = mTotalSales ? ((mTotalProfit / mTotalSales) * 100).toFixed(2) + '%' : '0.00%';
+
+                    return {
+                        month: m,
+                        old: [formatCurrency(mOldSales), formatCurrency(mOldProfit), mOldMargin],
+                        new: [formatCurrency(mNewSales), formatCurrency(mNewProfit), mNewMargin],
+                        total: [formatCurrency(mTotalSales), formatCurrency(mTotalProfit), mTotalMargin]
+                    };
+                });
+
+                const grandOldMargin = grandOldSales ? ((grandOldProfit / grandOldSales) * 100).toFixed(2) + '%' : '0.00%';
+                const grandNewMargin = grandNewSales ? ((grandNewProfit / grandNewSales) * 100).toFixed(2) + '%' : '0.00%';
+                const grandTotalMargin = grandTotalSales ? ((grandTotalProfit / grandTotalSales) * 100).toFixed(2) + '%' : '0.00%';
+
+                dynamicRows.push({
+                    month: "Grand Total",
+                    old: [formatCurrency(grandOldSales), formatCurrency(grandOldProfit), grandOldMargin],
+                    new: [formatCurrency(grandNewSales), formatCurrency(grandNewProfit), grandNewMargin],
+                    total: [formatCurrency(grandTotalSales), formatCurrency(grandTotalProfit), grandTotalMargin],
+                    isTotal: true
+                });
+
+                data = dynamicRows;
+            } else {
+                data = db[selectedBuyer] || db['All Buyer'];
+            }
+
+            tbody.innerHTML = '';
+
+            const dataRows = data.filter(r => !r.isTotal);
+            const totalRow = data.find(r => r.isTotal);
+
+            const state = paginationState.sec1;
+            let pageSize = state.pageSize === "All" ? dataRows.length : parseInt(state.pageSize);
+            if (pageSize <= 0) pageSize = dataRows.length || 1;
+
+            const pageRows = state.pageSize === "All" ? dataRows : dataRows.slice((state.currentPage - 1) * pageSize, state.currentPage * pageSize);
+
+            pageRows.forEach(row => {
+                const dataIndex = dataRows.indexOf(row);
+                const prevRow = dataIndex > 0 ? dataRows[dataIndex - 1] : null;
+
+                const oldTrend = prevRow ? getTrendIndicator(row.old[0], prevRow.old[0]) : '';
+                const newTrend = prevRow ? getTrendIndicator(row.new[0], prevRow.new[0]) : '';
+                const totalTrend = prevRow ? getTrendIndicator(row.total[0], prevRow.total[0]) : '';
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${row.month}</td>
+                    <td class="purchase-val">${oldTrend}${row.old[0]}</td>
+                    <td class="profit-val">${row.old[1]}</td>
+                    <td class="margin-val">${row.old[2]}</td>
+                    <td class="col-divider purchase-val">${newTrend}${row.new[0]}</td>
+                    <td class="profit-val">${row.new[1]}</td>
+                    <td class="margin-val">${row.new[2]}</td>
+                    <td class="col-divider purchase-val" style="font-weight:600;">${totalTrend}${row.total[0]}</td>
+                    <td class="profit-val" style="font-weight:600;">${row.total[1]}</td>
+                    <td class="margin-val" style="font-weight:600;">${row.total[2]}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            if (totalRow) {
+                const tr = document.createElement('tr');
+                tr.className = 'grand-total';
+                tr.innerHTML = `
+                    <td>${totalRow.month}</td>
+                    <td class="purchase-val">${totalRow.old[0]}</td>
+                    <td class="profit-val">${totalRow.old[1]}</td>
+                    <td class="margin-val">${totalRow.old[2]}</td>
+                    <td class="col-divider purchase-val">${totalRow.new[0]}</td>
+                    <td class="profit-val">${totalRow.new[1]}</td>
+                    <td class="margin-val">${totalRow.new[2]}</td>
+                    <td class="col-divider purchase-val" style="font-weight:600;">${totalRow.total[0]}</td>
+                    <td class="profit-val" style="font-weight:600;">${totalRow.total[1]}</td>
+                    <td class="margin-val" style="font-weight:600;">${totalRow.total[2]}</td>
+                `;
+                tbody.appendChild(tr);
+
+                sumPurchase.textContent = totalRow.total[0];
+                sumProfit.textContent = totalRow.total[1];
+                sumMargin.textContent = totalRow.total[2];
+            }
+
+            updateChart(dataRows);
+            renderPaginationControls('paginationSec1', 'sec1', dataRows.length, 'renderSec1');
+        }
+
+        select.addEventListener('change', () => {
+            paginationState.sec1.currentPage = 1;
+            renderTable();
+        });
+
+        if (sec1CountryFilter) {
+            sec1CountryFilter.addEventListener('change', () => {
+                paginationState.sec1.currentPage = 1;
+                renderTable();
+            });
+        }
+
+        // Initial render section 1
+        renderTable();
+
+        // Section 2: Buyers Details Data & Logic
+        const buyersDetailsData = [
+            { buyer: "Louise", country: "Greece", months: { Jan: ["£1.35M", "£205K", "15.19%"], Feb: ["£1.67M", "£254K", "15.22%"], Mar: ["£1.7M", "£299K", "17.60%"], Apr: ["£1.33M", "£306K", "23.06%"], May: ["£1.5M", "£269K", "17.88%"], Jun: ["£1.57M", "£425K", "27.12%"], Jul: ["£2.1M", "£955K", "45.37%"] }, total: ["£11.22M", "£2.71M", "24%"] },
+            { buyer: "Louise", country: "Spain", months: { Jan: ["£869K", "£1.11M", "127.96%"], Feb: ["£1.12M", "£1.22M", "108.97%"], Mar: ["£969K", "£1.24M", "127.84%"], Apr: ["£823K", "£1.35M", "164.71%"], May: ["£1.36M", "£1.37M", "100.79%"], Jun: ["£982K", "£753K", "76.73%"], Jul: ["£772K", "£807K", "104.52%"] }, total: ["£6.89M", "£7.85M", "114%"] },
+            { buyer: "Louise", country: "Louise Overall", isBuyerTotal: true, months: { Jan: ["£2.22M", "£1.32M", "59.39%"], Feb: ["£2.79M", "£1.47M", "52.84%"], Mar: ["£2.67M", "£1.54M", "57.64%"], Apr: ["£2.15M", "£1.66M", "77.25%"], May: ["£2.86M", "£1.64M", "57.23%"], Jun: ["£2.55M", "£1.18M", "46.22%"], Jul: ["£2.88M", "£1.76M", "61.25%"] }, total: ["£18.11M", "£10.57M", "58%"] },
+            { buyer: "Luca", country: "Germany", months: { Jan: ["£689K", "£91K", "13.14%"], Feb: ["£874K", "£69K", "7.91%"], Mar: ["£634K", "£54K", "8.55%"], Apr: ["£848K", "£243K", "28.67%"], May: ["£1.3M", "£225K", "17.28%"], Jun: ["£1.11M", "£136K", "12.21%"], Jul: ["£1.92M", "£217K", "11.29%"] }, total: ["£7.38M", "£1.03M", "14%"] },
+            { buyer: "Luca", country: "France", months: { Jan: ["£1.29M", "£158K", "12.21%"], Feb: ["£1.16M", "£136K", "11.76%"], Mar: ["£389K", "£97K", "25.04%"], Apr: ["£843K", "£110K", "13.02%"], May: ["£597K", "£123K", "20.57%"], Jun: ["£487K", "£77K", "15.79%"], Jul: ["£748K", "£145K", "19.31%"] }, total: ["£5.51M", "£.85M", "15%"] },
+            { buyer: "Luca", country: "Italy", months: { Jan: ["£699K", "£130K", "18.58%"], Feb: ["£703K", "£1.63M", "231.49%"], Mar: ["£778K", "£580K", "74.54%"], Apr: ["£346K", "£289K", "83.46%"], May: ["£746K", "£327K", "43.75%"], Jun: ["£386K", "£361K", "93.68%"], Jul: ["£453K", "£290K", "64.02%"] }, total: ["£4.11M", "£3.6M", "88%"] },
+            { buyer: "Luca", country: "AUSTRIA", months: { Jan: ["£113K", "£4K", "3.46%"], Feb: ["£118K", "£16K", "13.19%"], Mar: ["£92K", "£6K", "6.33%"], Apr: ["£246K", "£9K", "3.80%"], May: ["£39K", "£1K", "2.77%"], Jun: ["£210K", "£11K", "5.35%"], Jul: ["£112K", "£7K", "6.29%"] }, total: ["£.93M", "£.05M", "6%"] },
+            { buyer: "Luca", country: "Luca Overall", isBuyerTotal: true, months: { Jan: ["£2.79M", "£382K", "13.68%"], Feb: ["£2.85M", "£1.85M", "64.76%"], Mar: ["£1.89M", "£738K", "38.96%"], Apr: ["£2.28M", "£651K", "28.50%"], May: ["£2.68M", "£675K", "25.17%"], Jun: ["£2.19M", "£585K", "26.67%"], Jul: ["£3.23M", "£658K", "20.36%"] }, total: ["£17.93M", "£5.54M", "31%"] },
+            { buyer: "Manisha", country: "BELGIUM", months: { Jan: ["£566K", "£44K", "7.75%"], Feb: ["£334K", "£31K", "9.37%"], Mar: ["£348K", "£39K", "11.24%"], Apr: ["£438K", "£46K", "10.43%"], May: ["£264K", "£22K", "8.45%"], Jun: ["£455K", "£38K", "8.44%"], Jul: ["£417K", "£31K", "7.42%"] }, total: ["£2.82M", "£.25M", "9%"] },
+            { buyer: "Manisha", country: "Portugal", months: { Jan: ["£185K", "£9K", "5.03%"], Feb: ["£348K", "£40K", "11.46%"], Mar: ["£314K", "£28K", "8.78%"], Apr: ["£501K", "£52K", "10.30%"], May: ["£329K", "£34K", "10.34%"], Jun: ["£317K", "£28K", "8.89%"], Jul: ["£351K", "£33K", "9.41%"] }, total: ["£2.34M", "£.22M", "10%"] },
+            { buyer: "Manisha", country: "Ireland", months: { Jan: ["£107K", "£37K", "34.94%"], Feb: ["£226K", "£39K", "17.37%"], Mar: ["£154K", "£12K", "7.86%"], Apr: ["£174K", "£26K", "14.94%"], May: ["£291K", "£35K", "11.94%"], Jun: ["£164K", "£45K", "27.19%"], Jul: ["£257K", "£30K", "11.66%"] }, total: ["£1.37M", "£.22M", "16%"] },
+            { buyer: "Manisha", country: "Netherland", months: { Jan: ["£57K", "£9K", "16.50%"], Feb: ["£174K", "£73K", "41.80%"], Mar: ["£103K", "£18K", "17.14%"], Apr: ["£59K", "£4K", "7.13%"], May: ["£17K", "£2K", "11.75%"], Jun: ["£201K", "£18K", "8.75%"], Jul: ["£115K", "£25K", "21.53%"] }, total: ["£.73M", "£.15M", "20%"] },
+            { buyer: "Manisha", country: "Norway", months: { Jan: ["£53K", "£3K", "5.11%"], Feb: ["£16K", "£2K", "10.23%"], Mar: ["£33K", "£2K", "5.81%"], Apr: ["£45K", "£4K", "8.94%"], May: ["£31K", "£4K", "12.22%"], Jun: ["£44K", "£4K", "8.64%"], Jul: ["£0", "0.00%", "0.00%"] }, total: ["£.22M", "£.02M", "8%"] },
+            { buyer: "Manisha", country: "Manisha Overall", isBuyerTotal: true, months: { Jan: ["£967K", "£102K", "10.60%"], Feb: ["£1.1M", "£185K", "16.84%"], Mar: ["£953K", "£98K", "10.33%"], Apr: ["£1.22M", "£131K", "10.80%"], May: ["£932K", "£97K", "10.39%"], Jun: ["£1.18M", "£133K", "11.23%"], Jul: ["£1.14M", "£119K", "10.42%"] }, total: ["£7.49M", "£866K", "12%"] },
+            { buyer: "Raffaella", country: "CZECH REPUBLIC", months: { Jan: ["£224K", "£46K", "20.61%"], Feb: ["£551K", "£83K", "15.04%"], Mar: ["£567K", "£100K", "17.64%"], Apr: ["£462K", "£112K", "24.13%"], May: ["£377K", "£64K", "16.93%"], Jun: ["£339K", "£47K", "13.94%"], Jul: ["£228K", "£39K", "16.94%"] }, total: ["£2.75M", "£.49M", "18%"] },
+            { buyer: "Raffaella", country: "Romania", months: { Jan: ["£336K", "£53K", "15.62%"], Feb: ["£419K", "£60K", "14.24%"], Mar: ["£234K", "£49K", "20.83%"], Apr: ["£424K", "£101K", "23.84%"], May: ["£400K", "£45K", "11.24%"], Jun: ["£220K", "£23K", "10.62%"], Jul: ["£333K", "£40K", "11.99%"] }, total: ["£2.37M", "£.37M", "16%"] },
+            { buyer: "Raffaella", country: "BULGARIA", months: { Jan: ["£99K", "£11K", "10.85%"], Feb: ["£225K", "£19K", "8.30%"], Mar: ["£83K", "£5K", "5.50%"], Apr: ["£249K", "£17K", "6.72%"], May: ["£179K", "£13K", "7.09%"], Jun: ["£276K", "£17K", "6.07%"], Jul: ["£141K", "£10K", "7.37%"] }, total: ["£1.25M", "£.09M", "7%"] },
+            { buyer: "Raffaella", country: "SLOVEKIA", months: { Jan: ["£73K", "£1K", "2.05%"], Feb: ["£45K", "£1K", "2.93%"], Mar: ["£85K", "£2K", "2.64%"], Apr: ["£111K", "£3K", "2.51%"], May: ["£91K", "£3K", "3.74%"], Jun: ["£68K", "£3K", "4.46%"], Jul: ["£83K", "£4K", "5.39%"] }, total: ["£.56M", "£.02M", "3%"] },
+            { buyer: "Raffaella", country: "Poland", months: { Jan: ["£9K", "£5K", "52.48%"], Feb: ["£133K", "£34K", "25.91%"], Mar: ["£153K", "£23K", "15.13%"], Apr: ["£59K", "£30K", "50.19%"], May: ["£47K", "£28K", "58.79%"], Jun: ["£43K", "£21K", "47.44%"], Jul: ["£79K", "£17K", "21.14%"] }, total: ["£.52M", "£.16M", "30%"] },
+            { buyer: "Raffaella", country: "Hungary", months: { Jan: ["£62K", "£13K", "20.35%"], Feb: ["£58K", "£7K", "12.59%"], Mar: ["£64K", "£3K", "4.29%"], Apr: ["£89K", "£4K", "4.23%"], May: ["£28K", "£1K", "5.00%"], Jun: ["£36K", "£2K", "5.38%"], Jul: ["£64K", "£5K", "7.20%"] }, total: ["£.4M", "£.03M", "9%"] },
+            { buyer: "Raffaella", country: "Republic of Lithuania", months: { Jan: ["£3K", "£1K", "25.49%"], Feb: ["£61K", "£11K", "18.43%"], Mar: ["£76K", "£4K", "5.59%"], Apr: ["£47K", "£5K", "11.28%"], May: ["£53K", "£4K", "8.45%"], Jun: ["£21K", "£18K", "87.13%"], Jul: ["£110K", "£24K", "21.85%"] }, total: ["£.37M", "£.07M", "18%"] },
+            { buyer: "Raffaella", country: "SLOVENIA", months: { Jan: ["£21K", "£2K", "8.26%"], Feb: ["£16K", "£1K", "5.56%"], Mar: ["£13K", "£1K", "6.19%"], Apr: ["£24K", "£1K", "5.00%"], May: ["£43K", "£8K", "18.76%"], Jun: ["£32K", "£1K", "4.25%"], Jul: ["£115K", "£10K", "9.05%"] }, total: ["£.26M", "£.02M", "9%"] },
+            { buyer: "Raffaella", country: "Latvia", months: { Jan: ["£11K", "£1K", "9.61%"], Feb: ["£67K", "£3K", "4.77%"], Mar: ["£9K", "£1K", "3.16%"], Apr: ["£24K", "£6K", "24.23%"], May: ["£30K", "£32K", "105.84%"], Jun: ["£25K", "£21K", "83.44%"], Jul: ["£44K", "£36K", "81.21%"] }, total: ["£.21M", "£.1M", "47%"] },
+            { buyer: "Raffaella", country: "Croatia", months: { Jan: ["£1K", "£1K", "14.99%"], Feb: ["£0", "£0", "0.00%"], Mar: ["£0", "£0", "0.00%"], Apr: ["£0", "£0", "0.00%"], May: ["£1K", "£1K", "19.64%"], Jun: ["£1K", "£1K", "20.83%"], Jul: ["£1K", "£1K", "20.86%"] }, total: ["£.0M", "£.0M", "20%"] },
+            { buyer: "Raffaella", country: "Raffaella Overall", isBuyerTotal: true, months: { Jan: ["£839K", "£132K", "15.73%"], Feb: ["£1.57M", "£220K", "13.94%"], Mar: ["£1.28M", "£187K", "14.54%"], Apr: ["£1.49M", "£278K", "18.65%"], May: ["£1.25M", "£199K", "15.92%"], Jun: ["£1.06M", "£154K", "14.47%"], Jul: ["£1.2M", "£185K", "15.45%"] }, total: ["£8.7M", "£1.35M", "16%"] }
+        ];
+
+        const allBuyerOverall = {
+            country: "Buyer Overall",
+            buyer: "All",
+            isGrandTotal: true,
+            months: {
+                Jan: ["£6817K", "£1934K", "-"],
+                Feb: ["£8318K", "£3727K", "-"],
+                Mar: ["£6798K", "£2560K", "-"],
+                Apr: ["£7139K", "£2722K", "-"],
+                May: ["£7723K", "£2607K", "-"],
+                Jun: ["£6985K", "£2049K", "-"],
+                Jul: ["£8446K", "£2724K", "-"]
+            },
+            total: ["£52.23M", "£18.32M", "35%"]
+        };
+
+        // Populate Country filter options dynamically
+        const countryFilter = document.getElementById('detailsCountryFilter');
+        const buyerFilter = document.getElementById('detailsBuyerFilter');
+        const detailsTbody = document.getElementById('detailsTableBody');
+
+        const uniqueCountries = Array.from(new Set(buyersDetailsData.filter(d => !d.isBuyerTotal).map(d => d.country)));
+        uniqueCountries.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c;
+            opt.textContent = c;
+            countryFilter.appendChild(opt);
+        });
+
+        const monthKeys = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul"];
+
+        const kpiDetailsPurchase = document.getElementById('kpiDetailsPurchase');
+        const kpiDetailsProfit = document.getElementById('kpiDetailsProfit');
+        const kpiDetailsMargin = document.getElementById('kpiDetailsMargin');
+
+        // Expanded rows tracking state
+        const expandedRows = new Set();
+        let isAllExpanded = false;
+
+        function toggleRowExpand(key) {
+            if (expandedRows.has(key)) {
+                expandedRows.delete(key);
+            } else {
+                expandedRows.add(key);
+            }
+            renderBuyersDetails();
+        }
+
+        function toggleAllRows() {
+            isAllExpanded = !isAllExpanded;
+            const btn = document.getElementById('btnToggleAllRows');
+            if (isAllExpanded) {
+                btn.textContent = 'Collapse All ▴';
+            } else {
+                btn.textContent = 'Expand All ▾';
+                expandedRows.clear();
+            }
+            renderBuyersDetails();
+        }
+
+        function renderBuyersDetails() {
+            const selectedBuyer = buyerFilter.value;
+            const selectedCountry = countryFilter.value;
+
+            detailsTbody.innerHTML = '';
+
+            // Update KPI Cards dynamically
+            if (selectedBuyer === "All" && selectedCountry === "All") {
+                kpiDetailsPurchase.textContent = allBuyerOverall.total[0];
+                kpiDetailsProfit.textContent = allBuyerOverall.total[1];
+                kpiDetailsMargin.textContent = allBuyerOverall.total[2];
+            } else if (selectedCountry !== "All") {
+                const countryRow = buyersDetailsData.find(d => d.country === selectedCountry);
+                if (countryRow) {
+                    kpiDetailsPurchase.textContent = countryRow.total[0];
+                    kpiDetailsProfit.textContent = countryRow.total[1];
+                    kpiDetailsMargin.textContent = countryRow.total[2];
+                }
+            } else if (selectedBuyer !== "All") {
+                const buyerRow = buyersDetailsData.find(d => d.buyer === selectedBuyer && d.isBuyerTotal);
+                if (buyerRow) {
+                    kpiDetailsPurchase.textContent = buyerRow.total[0];
+                    kpiDetailsProfit.textContent = buyerRow.total[1];
+                    kpiDetailsMargin.textContent = buyerRow.total[2];
+                }
+            }
+
+            let filtered = buyersDetailsData.filter(row => {
+                if (selectedBuyer === "All" && row.isBuyerTotal) return false;
+                const matchBuyer = selectedBuyer === "All" || row.buyer === selectedBuyer;
+                const matchCountry = selectedCountry === "All" || row.country === selectedCountry;
+                return matchBuyer && matchCountry;
+            });
+
+            const state = paginationState.sec2;
+            let pageSize = state.pageSize === "All" ? filtered.length : parseInt(state.pageSize);
+            if (pageSize <= 0) pageSize = filtered.length || 1;
+
+            const pageRows = state.pageSize === "All" ? filtered : filtered.slice((state.currentPage - 1) * pageSize, state.currentPage * pageSize);
+
+            pageRows.forEach((row, idx) => {
+                const tr = document.createElement('tr');
+                const rowKey = row.country + '_' + row.buyer;
+                const isExpanded = isAllExpanded || expandedRows.has(rowKey);
+
+                if (row.isBuyerTotal) {
+                    tr.className = 'buyer-overall-row';
+                }
+                if (isExpanded) {
+                    tr.classList.add('expanded-row');
+                }
+
+                let html = `
+                <td style="vertical-align: middle;">${row.country}</td>
+                <td style="vertical-align: middle;">${row.buyer}</td>
+            `;
+
+                monthKeys.forEach(m => {
+                    const vals = row.months[m] || ["-", "-", "-"];
+                    const purchaseVal = vals[0];
+                    const profitVal = vals[1];
+                    const marginVal = vals[2];
+
+                    html += `
+                    <td class="clickable-purchase" onclick="toggleRowExpand('${rowKey}')" title="Click to view Exp Profit & Exp Margin">
+                        <div class="purchase-badge">
+                            <span>${purchaseVal}</span>
+                            <span class="toggle-icon">▼</span>
+                        </div>
+                        ${isExpanded ? `
+                            <div class="sub-row-extension">
+                                <div class="sub-row-header">
+                                    <span>Exp Profit</span>
+                                    <span>Exp Margin</span>
+                                </div>
+                                <div class="sub-row-values">
+                                    <span class="profit-val">${profitVal}</span>
+                                    <span class="margin-val">${marginVal}</span>
+                                </div>
+                            </div>
+                        ` : ''}
+                    </td>
+                `;
+                });
+
+                // Total Purchase column
+                const totalVals = row.total;
+                html += `
+                <td class="clickable-purchase col-divider" onclick="toggleRowExpand('${rowKey}')" style="background: #f8fafc;" title="Click to view Total Profit & % Margin">
+                    <div class="purchase-badge" style="font-weight:600;">
+                        <span>${totalVals[0]}</span>
+                        <span class="toggle-icon">▼</span>
+                    </div>
+                    ${isExpanded ? `
+                        <div class="sub-row-extension">
+                            <div class="sub-row-header">
+                                <span>Total Profit</span>
+                                <span>% Margin</span>
+                            </div>
+                            <div class="sub-row-values">
+                                <span class="profit-val" style="font-weight:600;">${totalVals[1]}</span>
+                                <span class="margin-val" style="font-weight:600;">${totalVals[2]}</span>
+                            </div>
+                        </div>
+                    ` : ''}
+                </td>
+            `;
+
+                tr.innerHTML = html;
+                detailsTbody.appendChild(tr);
+            });
+
+            // Always append All Buyer Overall row at bottom if All Buyers is selected
+            if (selectedBuyer === "All" && selectedCountry === "All") {
+                const trAll = document.createElement('tr');
+                const rowKey = 'all_buyer_overall';
+                const isExpanded = isAllExpanded || expandedRows.has(rowKey);
+
+                trAll.className = 'all-buyer-overall-row';
+                if (isExpanded) {
+                    trAll.classList.add('expanded-row');
+                }
+
+                let htmlAll = `
+                <td style="vertical-align: middle;">${allBuyerOverall.country}</td>
+                <td style="vertical-align: middle;">All</td>
+            `;
+
+                monthKeys.forEach(m => {
+                    const vals = allBuyerOverall.months[m];
+                    htmlAll += `
+                    <td class="clickable-purchase" onclick="toggleRowExpand('${rowKey}')" title="Click to view Exp Profit & Exp Margin">
+                        <div class="purchase-badge" style="font-weight:800;">
+                            <span>${vals[0]}</span>
+                            <span class="toggle-icon">▼</span>
+                        </div>
+                        ${isExpanded ? `
+                            <div class="sub-row-extension">
+                                <div class="sub-row-header">
+                                    <span>Exp Profit</span>
+                                    <span> Exp Margin</span>
+                                </div>
+                                <div class="sub-row-values">
+                                    <span>${vals[1]}</span>
+                                    <span>${vals[2]}</span>
+                                </div>
+                            </div>
+                        ` : ''}
+                    </td>
+                `;
+                });
+
+                htmlAll += `
+                <td class="clickable-purchase col-divider" onclick="toggleRowExpand('${rowKey}')" style="font-weight:800;" title="Click to view Total Profit & % Margin">
+                    <div class="purchase-badge" style="font-weight:800;">
+                        <span>${allBuyerOverall.total[0]}</span>
+                        <span class="toggle-icon">▼</span>
+                    </div>
+                    ${isExpanded ? `
+                        <div class="sub-row-extension">
+                            <div class="sub-row-header">
+                                <span>Total Profit</span>
+                                <span>% Margin</span>
+                            </div>
+                            <div class="sub-row-values">
+                                <span style="font-weight:800;">${allBuyerOverall.total[1]}</span>
+                                <span style="font-weight:800;">${allBuyerOverall.total[2]}</span>
+                            </div>
+                        </div>
+                    ` : ''}
+                </td>
+            `;
+                trAll.innerHTML = htmlAll;
+                detailsTbody.appendChild(trAll);
+            }
+            renderPaginationControls('paginationSec2', 'sec2', filtered.length, 'renderBuyersDetails');
+        }
+
+        window.renderBuyersDetails = renderBuyersDetails;
+
+        buyerFilter.addEventListener('change', () => {
+            paginationState.sec2.currentPage = 1;
+            renderBuyersDetails();
+        });
+        countryFilter.addEventListener('change', () => {
+            paginationState.sec2.currentPage = 1;
+            renderBuyersDetails();
+        });
+
+        // Initial render for section 2
+        renderBuyersDetails();
+    </script>
+
+    <!-- Tab Panel 3: PI Product Sales -->
+    <div id="tab-sec3" class="tab-panel">
+        <div style="margin-top: 1rem; margin-bottom: 3rem;">
+            <div class="header">
+                <div>
+                    <h2
+                        style="font-size: 1.75rem; font-weight: 700; color: var(--text-main); letter-spacing: -0.025em;">
+                        PI
+                        Product Sales</h2>
+                    <p style="font-size: 0.875rem; color: var(--text-muted); margin-top: 0.25rem;">Annual Sales, Profit,
+                        and
+                        Margin Breakdown for Old Products, New Products, and Overall PI</p>
+                </div>
+                <div class="controls">
+                    <button onclick="exportTableToExcel('piSalesTable', 'PI_Product_Sales.xlsx')" class="buyer-select"
+                        style="min-width: auto; padding: 0.55rem 1rem; cursor: pointer; background: #059669; color: #ffffff; border-color: #047857; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; transition: background 0.2s;"
+                        onmouseover="this.style.background='#047857'" onmouseout="this.style.background='#059669'">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="8" y1="13" x2="16" y2="13" />
+                            <line x1="8" y1="17" x2="16" y2="17" />
+                            <polyline points="10 9 9 9 8 9" />
+                        </svg>
+                        Export Excel
+                    </button>
+                </div>
+            </div>
+
+            <div class="summary-cards" style="margin-bottom: 2rem;">
+                <div class="summary-card purchase">
+                    <div class="summary-title">Total PI Sales</div>
+                    <div class="summary-value">£4.15M</div>
+                </div>
+                <div class="summary-card profit">
+                    <div class="summary-title">Total PI Profit</div>
+                    <div class="summary-value profit-val">£453K</div>
+                </div>
+                <div class="summary-card margin">
+                    <div class="summary-title">Overall PI Margin</div>
+                    <div class="summary-value margin-val">10.93%</div>
+                </div>
+            </div>
+
+            <div class="card fade-in chart-wrapper"
+                style="margin-bottom: 2rem; padding: 1.5rem; background: var(--card-bg); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(12, 142, 202, 0.1); height: 400px;">
+                <canvas id="piSalesProfitChart"></canvas>
+            </div>
+
+            <div class="card fade-in">
+                <div class="table-container">
+                    <table id="piSalesTable">
+                        <thead>
+                            <tr>
+                                <th rowspan="2"
+                                    style="vertical-align: middle; font-size: 0.875rem; color: var(--text-main);">Month
+                                </th>
+                                <th colspan="4" class="group-header group-old">Old Products (Regular Lines)</th>
+                                <th colspan="4" class="group-header group-new col-divider">New Products (Added in last 6
+                                    months)
+                                </th>
+                                <th colspan="4" class="group-header group-total col-divider">Overall PI</th>
+                            </tr>
+                            <tr>
+                                <th>Sales</th>
+                                <th>Boxes</th>
+                                <th>Profit</th>
+                                <th>Margin %</th>
+                                <th class="col-divider">Sales</th>
+                                <th>Boxes</th>
+                                <th>Profit</th>
+                                <th>Margin %</th>
+                                <th class="col-divider">Total Sales</th>
+                                <th>Total Boxes</th>
+                                <th>Total Profit</th>
+                                <th>Overall Margin %</th>
+                            </tr>
+                        </thead>
+                        <tbody id="salesTableBody">
+                            <!-- JS Injected Rows -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="paginationSec3" class="pagination-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const piSalesData = [
+            { month: "Jan", old: ["£430K", "43,000", "£42K", "9.72%"], new: ["£25K", "2,500", "£2K", "8.35%"], overall: ["£456K", "45,500", "£44K", "9.65%"] },
+            { month: "Feb", old: ["£424K", "42,400", "£43K", "10.17%"], new: ["£36K", "3,600", "£2K", "5.71%"], overall: ["£460K", "46,000", "£45K", "9.81%"] },
+            { month: "Mar", old: ["£454K", "45,400", "£48K", "10.50%"], new: ["£46K", "4,600", "£3K", "6.32%"], overall: ["£500K", "50,000", "£51K", "10.11%"] },
+            { month: "Apr", old: ["£472K", "47,200", "£56K", "11.78%"], new: ["£50K", "5,000", "£3K", "6.16%"], overall: ["£523K", "52,200", "£59K", "11.24%"] },
+            { month: "May", old: ["£484K", "48,400", "£59K", "12.19%"], new: ["£65K", "6,500", "£5K", "7.19%"], overall: ["£548K", "54,900", "£64K", "11.60%"] },
+            { month: "June", old: ["£466K", "46,600", "£58K", "12.34%"], new: ["£67K", "6,700", "£5K", "7.89%"], overall: ["£533K", "53,300", "£63K", "11.78%"] },
+            { month: "July", old: ["£483K", "48,300", "£54K", "11.23%"], new: ["£75K", "7,500", "£8K", "10.16%"], overall: ["£558K", "55,800", "£62K", "11.08%"] },
+            { month: "Aug", old: ["£496K", "49,600", "£55K", "11.15%"], new: ["£72K", "7,200", "£10K", "13.78%"], overall: ["£568K", "56,800", "£65K", "11.49%"] },
+            { month: "Grand Total", old: ["£3.71M", "370,900", "£419K", "11.30%"], new: ["£436K", "43,600", "£38K", "8.72%"], overall: ["£4.15M", "414,500", "£453K", "10.93%"], isTotal: true }
+        ];
+
+        let piSalesChart;
+        function updatePiSalesChart(dataRows) {
+            const ctx = document.getElementById('piSalesProfitChart').getContext('2d');
+            const labels = dataRows.map(row => row.month);
+
+            const salesData = dataRows.map(row => parseCurrency(row.overall[0]));
+            const profitData = dataRows.map(row => parseCurrency(row.overall[2]));
+
+            // Dynamic colors for Sales based on MoM comparison
+            const salesColors = salesData.map((sales, index) => {
+                if (index === 0) return '#10b981'; // Green for the first month
+                return sales >= salesData[index - 1] ? '#10b981' : '#ef4444'; // Green if increase/equal, Red if decrease
+            });
+
+            if (piSalesChart) {
+                piSalesChart.data.labels = labels;
+                piSalesChart.data.datasets[0].data = salesData;
+                piSalesChart.data.datasets[0].backgroundColor = salesColors;
+                piSalesChart.data.datasets[1].data = profitData;
+                piSalesChart.update();
+            } else {
+                piSalesChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'Sales',
+                                data: salesData,
+                                backgroundColor: salesColors,
+                                borderRadius: 4
+                            },
+                            {
+                                label: 'Profit',
+                                data: profitData,
+                                backgroundColor: '#3b82f6', // Light Blue for profit
+                                borderRadius: 4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'top' },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (context) {
+                                        return context.dataset.label + ': ' + formatCurrency(context.raw);
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function (value) {
+                                        return formatCurrency(value);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        function renderSalesTable() {
+            const salesBody = document.getElementById('salesTableBody');
+            salesBody.innerHTML = '';
+
+            const dataRows = piSalesData.filter(r => !r.isTotal);
+            const totalRow = piSalesData.find(r => r.isTotal);
+
+            const state = paginationState.sec3;
+            let pageSize = state.pageSize === "All" ? dataRows.length : parseInt(state.pageSize);
+            if (pageSize <= 0) pageSize = dataRows.length || 1;
+
+            const pageRows = state.pageSize === "All" ? dataRows : dataRows.slice((state.currentPage - 1) * pageSize, state.currentPage * pageSize);
+
+            pageRows.forEach(row => {
+                const dataIndex = dataRows.indexOf(row);
+                const prevRow = dataIndex > 0 ? dataRows[dataIndex - 1] : null;
+
+                const oldSalesTrend = prevRow ? getTrendIndicatorGeneral(row.old[0], prevRow.old[0]) : '';
+                const oldBoxesTrend = prevRow ? getTrendIndicatorGeneral(row.old[1], prevRow.old[1]) : '';
+                const oldProfitTrend = prevRow ? getTrendIndicatorGeneral(row.old[2], prevRow.old[2]) : '';
+                const oldMarginTrend = prevRow ? getTrendIndicatorGeneral(row.old[3], prevRow.old[3]) : '';
+
+                const newSalesTrend = prevRow ? getTrendIndicatorGeneral(row.new[0], prevRow.new[0]) : '';
+                const newBoxesTrend = prevRow ? getTrendIndicatorGeneral(row.new[1], prevRow.new[1]) : '';
+                const newProfitTrend = prevRow ? getTrendIndicatorGeneral(row.new[2], prevRow.new[2]) : '';
+                const newMarginTrend = prevRow ? getTrendIndicatorGeneral(row.new[3], prevRow.new[3]) : '';
+
+                const overallSalesTrend = prevRow ? getTrendIndicatorGeneral(row.overall[0], prevRow.overall[0]) : '';
+                const overallBoxesTrend = prevRow ? getTrendIndicatorGeneral(row.overall[1], prevRow.overall[1]) : '';
+                const overallProfitTrend = prevRow ? getTrendIndicatorGeneral(row.overall[2], prevRow.overall[2]) : '';
+                const overallMarginTrend = prevRow ? getTrendIndicatorGeneral(row.overall[3], prevRow.overall[3]) : '';
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                <td>${row.month}</td>
+                <td class="purchase-val">${oldSalesTrend}${row.old[0]}</td>
+                <td class="purchase-val">${oldBoxesTrend}${row.old[1]}</td>
+                <td class="profit-val">${oldProfitTrend}${row.old[2]}</td>
+                <td class="margin-val">${oldMarginTrend}${row.old[3]}</td>
+                
+                <td class="col-divider purchase-val">${newSalesTrend}${row.new[0]}</td>
+                <td class="purchase-val">${newBoxesTrend}${row.new[1]}</td>
+                <td class="profit-val">${newProfitTrend}${row.new[2]}</td>
+                <td class="margin-val">${newMarginTrend}${row.new[3]}</td>
+                
+                <td class="col-divider purchase-val" style="font-weight:700;">${overallSalesTrend}${row.overall[0]}</td>
+                <td class="purchase-val" style="font-weight:700;">${overallBoxesTrend}${row.overall[1]}</td>
+                <td class="profit-val" style="font-weight:700;">${overallProfitTrend}${row.overall[2]}</td>
+                <td class="margin-val" style="font-weight:700;">${overallMarginTrend}${row.overall[3]}</td>
+            `;
+                salesBody.appendChild(tr);
+            });
+
+            if (totalRow) {
+                const tr = document.createElement('tr');
+                tr.className = 'grand-total';
+                tr.innerHTML = `
+                <td>${totalRow.month}</td>
+                <td class="purchase-val">${totalRow.old[0]}</td>
+                <td class="purchase-val">${totalRow.old[1]}</td>
+                <td class="profit-val">${totalRow.old[2]}</td>
+                <td class="margin-val">${totalRow.old[3]}</td>
+                
+                <td class="col-divider purchase-val">${totalRow.new[0]}</td>
+                <td class="purchase-val">${totalRow.new[1]}</td>
+                <td class="profit-val">${totalRow.new[2]}</td>
+                <td class="margin-val">${totalRow.new[3]}</td>
+                
+                <td class="col-divider purchase-val" style="font-weight:700;">${totalRow.overall[0]}</td>
+                <td class="purchase-val" style="font-weight:700;">${totalRow.overall[1]}</td>
+                <td class="profit-val" style="font-weight:700;">${totalRow.overall[2]}</td>
+                <td class="margin-val" style="font-weight:700;">${totalRow.overall[3]}</td>
+            `;
+                salesBody.appendChild(tr);
+            }
+
+            updatePiSalesChart(dataRows);
+            renderPaginationControls('paginationSec3', 'sec3', dataRows.length, 'renderSalesTable');
+        }
+
+        window.renderSalesTable = renderSalesTable;
+        renderSalesTable();
+    </script>
+
+    <!-- Tab Panel 4: 15% PCA -->
+    <div id="tab-sec4" class="tab-panel">
+        <div style="margin-top: 1rem; margin-bottom: 3.5rem;">
+            <div class="header">
+                <div>
+                    <h2
+                        style="font-size: 1.75rem; font-weight: 700; color: var(--text-main); letter-spacing: -0.025em;">
+                        15%
+                        PCA (Current Month)</h2>
+                    <p style="font-size: 0.875rem; color: var(--text-muted); margin-top: 0.25rem;">UK Market Product
+                        Sell
+                        Volume Tracking, Daily vs MTD QTY, & Target Achievement</p>
+                </div>
+                <div class="controls" style="align-items: flex-end; gap: 0.75rem;">
+                    <div>
+                        <span class="buyer-label">Filter Category</span>
+                        <div class="buyer-select-wrapper" style="margin-top: 0.25rem;">
+                            <select id="pcaCategoryFilter" class="buyer-select"
+                                style="min-width: 170px; padding-top: 0.5rem; padding-bottom: 0.5rem;">
+                                <option value="All">All Categories</option>
+                                <option value="Parallel Import">Parallel Import</option>
+                                <option value="Generic to PI">Generic to PI</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button onclick="exportTableToExcel('pcaTable', '15_Percent_PCA.xlsx')" class="buyer-select"
+                        style="min-width: auto; padding: 0.55rem 1rem; cursor: pointer; background: #059669; color: #ffffff; border-color: #047857; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; transition: background 0.2s;"
+                        onmouseover="this.style.background='#047857'" onmouseout="this.style.background='#059669'">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="8" y1="13" x2="16" y2="13" />
+                            <line x1="8" y1="17" x2="16" y2="17" />
+                            <polyline points="10 9 9 9 8 9" />
+                        </svg>
+                        Export Excel
+                    </button>
+                </div>
+            </div>
+
+            <div class="summary-cards" style="margin-bottom: 2rem;">
+                <div class="summary-card purchase">
+                    <div class="summary-title">Total MTD Sold Qty</div>
+                    <div class="summary-value" id="pcaKpiSold">8,495</div>
+                </div>
+                <div class="summary-card profit">
+                    <div class="summary-title">Total 15% PCA Target</div>
+                    <div class="summary-value profit-val" id="pcaKpiTarget">61,980</div>
+                </div>
+                <div class="summary-card margin">
+                    <div class="summary-title">Overall MTD Achievement</div>
+                    <div class="summary-value margin-val" id="pcaKpiAchieve">13.71%</div>
+                </div>
+            </div>
+
+            <div class="card fade-in">
+                <div class="table-container" style="max-height: 600px; overflow-y: auto;">
+                    <table id="pcaTable" style="font-size: 0.8125rem;">
+                        <thead>
+                            <tr>
+                                <th rowspan="2"
+                                    style="vertical-align: middle; position: sticky; left: 0; z-index: 25; background: var(--table-header-bg);">
+                                    Catalog No</th>
+                                <th rowspan="2"
+                                    style="vertical-align: middle; position: sticky; left: 110px; z-index: 25; background: var(--table-header-bg); border-right: 2px solid var(--border-color); text-align: left;">
+                                    Part Description</th>
+                                <th rowspan="2" style="vertical-align: middle;">Category</th>
+                                <th rowspan="2" style="vertical-align: middle; text-align: right;">Current Stock</th>
+                                <th colspan="3" class="group-header" style="background: #ffedd5; color: #9a3412;">Daily
+                                </th>
+                                <th colspan="3" class="group-header col-divider"
+                                    style="background: #f1f5f9; color: #334155;">MTD</th>
+                                <th colspan="1" class="group-header col-divider"
+                                    style="background: #eef2ff; color: #3730a3;">PCA Achievement</th>
+                            </tr>
+                            <tr>
+                                <th style="background: #fff7ed;">Daily PCA</th>
+                                <th style="background: #fff7ed;">QTY</th>
+                                <th style="background: #fff7ed;">Diff</th>
+
+                                <th class="col-divider">15% PCA</th>
+                                <th>MTD QTY</th>
+                                <th>Diff</th>
+
+                                <th class="col-divider" style="background: #eef2ff;">MTD %</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pcaTableBody">
+                            <!-- JS Injected -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="paginationSec4" class="pagination-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        /* Styling for Section 4 PCA sticky columns */
+        #pcaTable th:nth-child(2),
+        #pcaTable td:nth-child(2) {
+            text-align: left !important;
+        }
+
+        #pcaTable td:nth-child(1) {
+            position: sticky;
+            left: 0;
+            z-index: 10;
+            background-color: var(--card-bg);
+            font-weight: 600;
+            min-width: 110px;
+        }
+
+        #pcaTable td:nth-child(2) {
+            position: sticky;
+            left: 110px;
+            z-index: 10;
+            background-color: var(--card-bg);
+            border-right: 2px solid var(--border-color);
+            min-width: 250px;
+            text-align: left;
+        }
+
+        .neg-diff {
+            color: #dc2626;
+            font-weight: 600;
+        }
+
+        .pos-diff {
+            color: #059669;
+            font-weight: 600;
+        }
+    </style>
+
+    <script>
+        const pcaData = [
+            { catalog: "5282A", description: "Janumet 50mg/1g Tablets 56", category: "Parallel Import", stock: 850, dailyPca: 5, dailyQty: -1, dailyDiff: -6, pca15: 100, mtdQty: 895, mtdDiff: 795, mtdPercent: "895.00%" },
+            { catalog: "0739", description: "Lamotrigine 100mg Dispersible Tablets 56", category: "Generic to PI", stock: 597, dailyPca: 57, dailyQty: 0, dailyDiff: -57, pca15: 1140, mtdQty: 7, mtdDiff: -1133, mtdPercent: "0.61%" },
+            { catalog: "4989D", description: "Co-Trimoxazole 40/200mg/5ml Oral Suspen", category: "Generic to PI", stock: 299, dailyPca: 8, dailyQty: 0, dailyDiff: -8, pca15: 160, mtdQty: 1, mtdDiff: -159, mtdPercent: "0.63%" },
+            { catalog: "L7130", description: "Nilemdo tablets 180mg 28", category: "Parallel Import", stock: 147, dailyPca: 171, dailyQty: 2, dailyDiff: -169, pca15: 3420, mtdQty: 136, mtdDiff: -3284, mtdPercent: "3.98%" },
+            { catalog: "0483", description: "Ipratropium Bromide 21mcg/Dose Nasal Sp", category: "Generic to PI", stock: 91, dailyPca: 47, dailyQty: 2, dailyDiff: -45, pca15: 940, mtdQty: 230, mtdDiff: -710, mtdPercent: "24.47%" },
+            { catalog: "0134D", description: "Calcipotriol/Betamethasone 50mcg+0.5mg", category: "Generic to PI", stock: 637, dailyPca: 113, dailyQty: 6, dailyDiff: -107, pca15: 2260, mtdQty: 218, mtdDiff: -2042, mtdPercent: "9.65%" },
+            { catalog: "5297A", description: "Trajenta 5mg Tablets 30", category: "Parallel Import", stock: 219, dailyPca: 1373, dailyQty: 112, dailyDiff: -1261, pca15: 27460, mtdQty: 2175, mtdDiff: -25285, mtdPercent: "7.92%" },
+            { catalog: "D1200A", description: "CoaguChek XS PT Testing Strips 48", category: "Parallel Import", stock: 139, dailyPca: 11, dailyQty: 1, dailyDiff: -10, pca15: 220, mtdQty: 47, mtdDiff: -173, mtdPercent: "21.36%" },
+            { catalog: "5097B", description: "Jardiance 25mg Tablets 30", category: "Parallel Import", stock: 1604, dailyPca: 1201, dailyQty: 132, dailyDiff: -1069, pca15: 24020, mtdQty: 3914, mtdDiff: -20106, mtdPercent: "16.29%" },
+            { catalog: "5542A", description: "Spiriva Combo Pack 30doses", category: "Parallel Import", stock: 1222, dailyPca: 40, dailyQty: 5, dailyDiff: -35, pca15: 800, mtdQty: 496, mtdDiff: -304, mtdPercent: "62.00%" },
+            { catalog: "0487", description: "SYNJARDY 5MG/1000MG TABS 60 (PI)", category: "Parallel Import", stock: 1974, dailyPca: 23, dailyQty: 3, dailyDiff: -20, pca15: 460, mtdQty: 177, mtdDiff: -283, mtdPercent: "38.48%" }
+        ];
+
+        const pcaCategoryFilter = document.getElementById('pcaCategoryFilter');
+        const pcaTableBody = document.getElementById('pcaTableBody');
+
+        const pcaKpiSold = document.getElementById('pcaKpiSold');
+        const pcaKpiTarget = document.getElementById('pcaKpiTarget');
+        const pcaKpiAchieve = document.getElementById('pcaKpiAchieve');
+
+        function renderPcaTable() {
+            const cat = pcaCategoryFilter.value;
+            pcaTableBody.innerHTML = '';
+
+            let filtered = pcaData.filter(d => cat === "All" || d.category === cat);
+
+            let totalSold = 0;
+            let totalTarget = 0;
+
+            filtered.forEach(row => {
+                totalSold += row.mtdQty;
+                totalTarget += row.pca15;
+            });
+
+            const state = paginationState.sec4;
+            let pageSize = state.pageSize === "All" ? filtered.length : parseInt(state.pageSize);
+            if (pageSize <= 0) pageSize = filtered.length || 1;
+
+            const pageRows = state.pageSize === "All" ? filtered : filtered.slice((state.currentPage - 1) * pageSize, state.currentPage * pageSize);
+
+            pageRows.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                <td>${row.catalog}</td>
+                <td>${row.description}</td>
+                <td><span style="font-size: 0.75rem; padding: 2px 8px; border-radius: 9999px; background: #e0e7ff; color: #3730a3; font-weight: 500;">${row.category}</span></td>
+                <td style="text-align: right; font-weight: 600;">${row.stock.toLocaleString()}</td>
+                
+                <td style="text-align: right;">${row.dailyPca.toLocaleString()}</td>
+                <td style="text-align: right; font-weight: 600;">${row.dailyQty.toLocaleString()}</td>
+                <td style="text-align: right;" class="${row.dailyDiff < 0 ? 'neg-diff' : 'pos-diff'}">${row.dailyDiff.toLocaleString()}</td>
+                
+                <td class="col-divider" style="text-align: right; font-weight: 600;">${row.pca15.toLocaleString()}</td>
+                <td style="text-align: right; font-weight: 700; color: #059669;">${row.mtdQty.toLocaleString()}</td>
+                <td style="text-align: right;" class="${row.mtdDiff < 0 ? 'neg-diff' : 'pos-diff'}">${row.mtdDiff.toLocaleString()}</td>
+                
+                <td class="col-divider margin-val" style="text-align: right; font-weight: 700;">${row.mtdPercent}</td>
+            `;
+                pcaTableBody.appendChild(tr);
+            });
+
+            // Update KPI Cards dynamically
+            pcaKpiSold.textContent = totalSold.toLocaleString();
+            pcaKpiTarget.textContent = totalTarget.toLocaleString();
+            const overallAch = totalTarget > 0 ? ((totalSold / totalTarget) * 100).toFixed(2) + '%' : '0.00%';
+            pcaKpiAchieve.textContent = overallAch;
+
+            renderPaginationControls('paginationSec4', 'sec4', filtered.length, 'renderPcaTable');
+        }
+
+        window.renderPcaTable = renderPcaTable;
+
+        pcaCategoryFilter.addEventListener('change', () => {
+            paginationState.sec4.currentPage = 1;
+            renderPcaTable();
+        });
+
+        // Initial render for Section 4
+        renderPcaTable();
+    </script>
+
+    <!-- Tab Panel 5: Over Stock -->
+    <div id="tab-sec5" class="tab-panel">
+        <div style="margin-top: 1rem; margin-bottom: 3.5rem;">
+            <div class="header">
+                <div>
+                    <h2
+                        style="font-size: 1.75rem; font-weight: 700; color: var(--text-main); letter-spacing: -0.025em;">
+                        Over Stock</h2>
+                    <p style="font-size: 0.875rem; color: var(--text-muted); margin-top: 0.25rem;">Monitoring
+                        Overstocked
+                        Products, True Stock Values, and Days of Holding Inventory</p>
+                </div>
+                <div class="controls" style="align-items: flex-end; gap: 0.75rem;">
+                    <button onclick="exportTableToExcel('overstockTable', 'Over_Stock.xlsx')" class="buyer-select"
+                        style="min-width: auto; padding: 0.55rem 1rem; cursor: pointer; background: #059669; color: #ffffff; border-color: #047857; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; transition: background 0.2s;"
+                        onmouseover="this.style.background='#047857'" onmouseout="this.style.background='#059669'">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="8" y1="13" x2="16" y2="13" />
+                            <line x1="8" y1="17" x2="16" y2="17" />
+                            <polyline points="10 9 9 9 8 9" />
+                        </svg>
+                        Export Excel
+                    </button>
+                </div>
+            </div>
+
+            <div class="summary-cards" style="margin-bottom: 2rem;">
+                <div class="summary-card purchase">
+                    <div class="summary-title">Total Overstock Value</div>
+                    <div class="summary-value" id="osKpiValue">£132,368.42</div>
+                </div>
+                <div class="summary-card profit">
+                    <div class="summary-title">Total Overstock Units</div>
+                    <div class="summary-value profit-val" id="osKpiUnits">14,019</div>
+                </div>
+                <div class="summary-card margin">
+                    <div class="summary-title">Max Stock Holding</div>
+                    <div class="summary-value margin-val" id="osKpiMaxDays">421 Days</div>
+                </div>
+            </div>
+
+            <div class="card fade-in">
+                <div class="table-container" style="max-height: 600px; overflow-y: auto;">
+                    <table id="overstockTable" style="font-size: 0.8125rem;">
+                        <thead>
+                            <tr>
+                                <th
+                                    style="vertical-align: middle; position: sticky; left: 0; z-index: 25; background: var(--table-header-bg);">
+                                    Code</th>
+                                <th
+                                    style="vertical-align: middle; position: sticky; left: 90px; z-index: 25; background: var(--table-header-bg); border-right: 2px solid var(--border-color); text-align: left;">
+                                    Description</th>
+                                <th style="vertical-align: middle;">Category</th>
+                                <th style="vertical-align: middle; text-align: right;">Stock</th>
+                                <th style="vertical-align: middle; text-align: right;">True Cost</th>
+                                <th style="vertical-align: middle; text-align: right;">Stock Value</th>
+                                <th style="vertical-align: middle; text-align: center;">No of Days Stock</th>
+                            </tr>
+                        </thead>
+                        <tbody id="overstockTableBody">
+                            <!-- JS Injected -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="paginationSec5" class="pagination-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab Panel 6: Line By Line -->
+    <div id="tab-sec6" class="tab-panel">
+        <div style="margin-top: 1rem; margin-bottom: 3.5rem;">
+            <div class="header">
+                <div>
+                    <h2
+                        style="font-size: 1.75rem; font-weight: 700; color: var(--text-main); letter-spacing: -0.025em;">
+                        Line By Line</h2>
+                    <p style="font-size: 0.875rem; color: var(--text-muted); margin-top: 0.25rem;">Detailed monthly
+                        product purchase line by line tracking for Old and New PI products</p>
+                </div>
+                <div class="controls" style="flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
+                    <div>
+                        <span class="buyer-label">Product Type Filter</span>
+                        <div class="buyer-select-wrapper" style="margin-top: 0.25rem;">
+                            <select id="lineByLineTypeFilter" class="buyer-select"
+                                style="min-width: 170px; padding-top: 0.5rem; padding-bottom: 0.5rem;">
+                                <option value="Line By Line" selected>Line By Line</option>
+                                <option value="Old">Old</option>
+                                <option value="New">New</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="buyer-label">Filter Buyer</span>
+                        <div class="buyer-select-wrapper" style="margin-top: 0.25rem;">
+                            <select id="lineByLineBuyerFilter" class="buyer-select"
+                                style="min-width: 170px; padding-top: 0.5rem; padding-bottom: 0.5rem;">
+                                <option value="All" selected>All Buyers</option>
+                                <option value="Louise">Louise</option>
+                                <option value="Manisha">Manisha</option>
+                                <option value="Luca">Luca</option>
+                                <option value="Raffaella">Raffaella</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="buyer-label">Filter Country</span>
+                        <div class="buyer-select-wrapper" style="margin-top: 0.25rem;">
+                            <select id="lineByLineCountryFilter" class="buyer-select"
+                                style="min-width: 170px; padding-top: 0.5rem; padding-bottom: 0.5rem;">
+                                <option value="All" selected>All Countries</option>
+                                <option value="Greece">Greece</option>
+                                <option value="Spain">Spain</option>
+                                <option value="Germany">Germany</option>
+                                <option value="France">France</option>
+                                <option value="Italy">Italy</option>
+                                <option value="Austria">Austria</option>
+                                <option value="Belgium">Belgium</option>
+                                <option value="Portugal">Portugal</option>
+                                <option value="Ireland">Ireland</option>
+                                <option value="Netherlands">Netherlands</option>
+                                <option value="Norway">Norway</option>
+                                <option value="Czech Republic">Czech Republic</option>
+                                <option value="Romania">Romania</option>
+                                <option value="Bulgaria">Bulgaria</option>
+                                <option value="Slovakia">Slovakia</option>
+                                <option value="Poland">Poland</option>
+                                <option value="Hungary">Hungary</option>
+                                <option value="Lithuania">Lithuania</option>
+                                <option value="Slovenia">Slovenia</option>
+                                <option value="Latvia">Latvia</option>
+                                <option value="Croatia">Croatia</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button onclick="exportTableToExcel('lineByLineTable', 'Line_By_Line.xlsx')" class="buyer-select"
+                        style="min-width: auto; padding: 0.55rem 1rem; cursor: pointer; background: #059669; color: #ffffff; border-color: #047857; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; transition: background 0.2s;"
+                        onmouseover="this.style.background='#047857'" onmouseout="this.style.background='#059669'">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="8" y1="13" x2="16" y2="13" />
+                            <line x1="8" y1="17" x2="16" y2="17" />
+                            <polyline points="10 9 9 9 8 9" />
+                        </svg>
+                        Export Excel
+                    </button>
+                </div>
+            </div>
+
+            <!-- <div class="summary-cards" style="margin-bottom: 2rem;">
+                <div class="summary-card purchase">
+                    <div class="summary-title">Total Products Count</div>
+                    <div class="summary-value" id="lblKpiCount">0</div>
+                </div>
+                <div class="summary-card profit">
+                    <div class="summary-title">Total PCA Target</div>
+                    <div class="summary-value profit-val" id="lblKpiPca">0</div>
+                </div>
+                <div class="summary-card margin">
+                    <div class="summary-title">Total Sales Units</div>
+                    <div class="summary-value margin-val" id="lblKpiGrandTotal">0</div>
+                </div>
+            </div> -->
+
+            <div class="card fade-in">
+                <div class="table-container" style="max-height: 600px; overflow-y: auto;">
+                    <table id="lineByLineTable" style="font-size: 0.8125rem;">
+                        <thead>
+                            <tr>
+                                <th
+                                    style="vertical-align: middle; position: sticky; left: 0; z-index: 25; background: var(--table-header-bg); text-align: center;">
+                                    Code</th>
+                                <th
+                                    style="vertical-align: middle; position: sticky; left: 80px; z-index: 25; background: var(--table-header-bg); text-align: left; min-width: 250px;">
+                                    Products</th>
+                                <th style="vertical-align: middle; text-align: center;">Product(New/Old)</th>
+                                <th style="vertical-align: middle; text-align: center;">Country</th>
+                                <th style="vertical-align: middle; text-align: center;">Buyer</th>
+                                <th style="vertical-align: middle; text-align: center;">Jan</th>
+                                <th style="vertical-align: middle; text-align: center;">Feb</th>
+                                <th style="vertical-align: middle; text-align: center;">Mar</th>
+                                <th style="vertical-align: middle; text-align: center;">Apr</th>
+                                <th style="vertical-align: middle; text-align: center;">May</th>
+                                <th style="vertical-align: middle; text-align: center;">Jun</th>
+                                <th style="vertical-align: middle; text-align: center;">Jul</th>
+                                <th style="vertical-align: middle; text-align: center;">Aug</th>
+                                <th
+                                    style="vertical-align: middle; text-align: center; background: #eef2ff; color: #3730a3;">
+                                    Grand total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lineByLineTableBody">
+                            <!-- JS Injected -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="paginationSec6" class="pagination-container"></div>
+            </div>
+        </div>
+    </div>
+    </div> <!-- End dashboard-container -->
+
+    <style>
+        /* Styling for Section 5 Over Stock sticky columns & badges */
+        #overstockTable th:nth-child(2),
+        #overstockTable td:nth-child(2) {
+            text-align: left !important;
+        }
+
+        #overstockTable td:nth-child(1) {
+            position: sticky;
+            left: 0;
+            z-index: 10;
+            background-color: var(--card-bg);
+            font-weight: 600;
+            min-width: 90px;
+        }
+
+        #overstockTable td:nth-child(2) {
+            position: sticky;
+            left: 90px;
+            z-index: 10;
+            background-color: var(--card-bg);
+            border-right: 2px solid var(--border-color);
+            min-width: 280px;
+            text-align: left;
+        }
+
+        .badge-days-critical {
+            background-color: #fee2e2;
+            color: #dc2626;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            display: inline-block;
+        }
+
+        .badge-days-warning {
+            background-color: #ffedd5;
+            color: #c2410c;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            display: inline-block;
+        }
+
+        .badge-days-subtle {
+            background-color: #fef3c7;
+            color: #b45309;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            display: inline-block;
+        }
+    </style>
+
+    <script>
+        const overstockData = [
+            { code: "5119C", description: "Onbrez Inhaler 300mcg 30 Capsules+1 Inhaler", category: "Parallel Import", stock: 427, trueCost: 19.46, stockValue: 8309.42, daysStock: 421 },
+            { code: "5679", description: "Zyprexa 20mg Velotabs 28", category: "Parallel Import", stock: 442, trueCost: 31.29, stockValue: 13830.18, daysStock: 351 },
+            { code: "5193A", description: "CoDiovan 80mg/12.5mg Tablets 28", category: "Parallel Import", stock: 421, trueCost: 4.45, stockValue: 1873.45, daysStock: 136 },
+            { code: "5282B", description: "Januvia 25mg Tablets 28", category: "Parallel Import", stock: 539, trueCost: 11.50, stockValue: 6198.50, daysStock: 135 },
+            { code: "5213", description: "Frumil 40mg/5mg Tablets 28", category: "Parallel Import", stock: 6819, trueCost: 3.61, stockValue: 24616.59, daysStock: 128 },
+            { code: "5855", description: "Zyprexa 5mg Velotabs 28", category: "Parallel Import", stock: 471, trueCost: 9.03, stockValue: 4253.13, daysStock: 118 },
+            { code: "5613B", description: "Requip XL 8mg Tablets 28", category: "Parallel Import", stock: 919, trueCost: 19.69, stockValue: 18095.11, daysStock: 115 },
+            { code: "D0396A", description: "FreeStyle Lite Testing Strips 50", category: "Parallel Import", stock: 3981, trueCost: 8.84, stockValue: 35192.04, daysStock: 104 }
+        ];
+
+        const overstockTableBody = document.getElementById('overstockTableBody');
+
+        const osKpiValue = document.getElementById('osKpiValue');
+        const osKpiUnits = document.getElementById('osKpiUnits');
+        const osKpiMaxDays = document.getElementById('osKpiMaxDays');
+
+        function renderOverstockTable() {
+            const cat = "All";
+            overstockTableBody.innerHTML = '';
+
+            let filtered = overstockData.filter(d => cat === "All" || d.category === cat);
+
+            let totalValue = 0;
+            let totalUnits = 0;
+            let maxDays = 0;
+
+            filtered.forEach(row => {
+                totalValue += row.stockValue;
+                totalUnits += row.stock;
+                if (row.daysStock > maxDays) maxDays = row.daysStock;
+            });
+
+            const state = paginationState.sec5;
+            let pageSize = state.pageSize === "All" ? filtered.length : parseInt(state.pageSize);
+            if (pageSize <= 0) pageSize = filtered.length || 1;
+
+            const pageRows = state.pageSize === "All" ? filtered : filtered.slice((state.currentPage - 1) * pageSize, state.currentPage * pageSize);
+
+            pageRows.forEach(row => {
+                let badgeClass = 'badge-days-subtle';
+                if (row.daysStock > 300) {
+                    badgeClass = 'badge-days-critical';
+                } else if (row.daysStock > 120) {
+                    badgeClass = 'badge-days-warning';
+                }
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                <td>${row.code}</td>
+                <td>${row.description}</td>
+                <td><span style="font-size: 0.75rem; padding: 2px 8px; border-radius: 9999px; background: #e0e7ff; color: #3730a3; font-weight: 500;">${row.category}</span></td>
+                <td style="text-align: right; font-weight: 600;">${row.stock.toLocaleString()}</td>
+                <td style="text-align: right;">£${row.trueCost.toFixed(2)}</td>
+                <td style="text-align: right; font-weight: 700; color: var(--text-main);">£${row.stockValue.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <td style="text-align: center;"><span class="${badgeClass}">${row.daysStock} Days</span></td>
+            `;
+                overstockTableBody.appendChild(tr);
+            });
+
+            // Update KPI Cards dynamically
+            osKpiValue.textContent = '£' + totalValue.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            osKpiUnits.textContent = totalUnits.toLocaleString();
+            osKpiMaxDays.textContent = maxDays + ' Days';
+
+            renderPaginationControls('paginationSec5', 'sec5', filtered.length, 'renderOverstockTable');
+        }
+
+        window.renderOverstockTable = renderOverstockTable;
+
+        // Initial render for Section 5
+        renderOverstockTable();
+
+        // Section 6: Line By Line Data & Logic
+        const lineByLineData = [
+            { code: "M2549", product: "ABASAGLAR kwikpen sol. for inj PF Pen 100iu/ml 5 x 3ml", profitPerPack: 2.81, monthly: 7500, pca: 27594, type: "Old", buyer: "Louise", country: "Greece", jan: 4771, feb: 3391, mar: 1924, apr: 7426, may: 3469, jun: 3655, jul: 3605, aug: 4589, grandTotal: 32830 },
+            { code: "5139B", product: "Abilify 10mg Tablets 28", profitPerPack: 7.36, monthly: 100, pca: 205, type: "Old", buyer: "Manisha", country: "Belgium", jan: 0, feb: 100, mar: 400, apr: 150, may: 50, jun: 50, jul: 100, aug: 0, grandTotal: 850 },
+            { code: "5139", product: "Abilify 15mg Tablets 28", profitPerPack: 22.34, monthly: 50, pca: 87, type: "Old", buyer: "Luca", country: "Germany", jan: 0, feb: 0, mar: 100, apr: 122, may: 0, jun: 0, jul: 100, aug: 0, grandTotal: 322 },
+            { code: "5139H", product: "Abilify 1mg/ml Oral Solution 150ml", profitPerPack: 0.00, monthly: 0, pca: 0, type: "Old", buyer: "Raffaella", country: "Czech Republic", jan: 0, feb: 0, mar: 0, apr: 0, may: 0, jun: 0, jul: 0, aug: 220, grandTotal: 220 },
+            { code: "5139C", product: "Abilify 5mg Tablets 28", profitPerPack: 4.04, monthly: 25, pca: 130, type: "Old", buyer: "Louise", country: "Spain", jan: 0, feb: 100, mar: 0, apr: 96, may: 100, jun: 0, jul: 154, aug: 104, grandTotal: 554 },
+            { code: "D0397K", product: "ACCU-CHEK GUIDE GLUCOSE TEST STRIPS 50'S", profitPerPack: 0.80, monthly: 1000, pca: 1838, type: "Old", buyer: "Manisha", country: "Portugal", jan: 0, feb: 0, mar: 0, apr: 0, may: 1474, jun: 1745, jul: 1834, aug: 1462, grandTotal: 6515 },
+            { code: "5107", product: "Adalat LA 30mg Tablets 28", profitPerPack: 1.66, monthly: 750, pca: 2571, type: "Old", buyer: "Luca", country: "France", jan: 264, feb: 576, mar: 408, apr: 0, may: 532, jun: 246, jul: 257, aug: 288, grandTotal: 2571 },
+            { code: "5680F", product: "Adartrel 0.5mg Tablets 84", profitPerPack: 12.02, monthly: 1000, pca: 8803, type: "Old", buyer: "Raffaella", country: "Romania", jan: 335, feb: 278, mar: 917, apr: 959, may: 1307, jun: 1339, jul: 750, aug: 499, grandTotal: 6384 },
+            { code: "4907P", product: "AirFlusal aerosol 25/250mg suspensie 120", profitPerPack: 1.02, monthly: 300, pca: 730, type: "Old", buyer: "Louise", country: "Greece", jan: 0, feb: 0, mar: 0, apr: 0, may: 0, jun: 100, jul: 75, aug: 175, grandTotal: 350 },
+            { code: "4907M", product: "AirFluSal Fluticasone 50/500mcg Inhaler 60doses", profitPerPack: 7.59, monthly: 500, pca: 1209, type: "Old", buyer: "Manisha", country: "Ireland", jan: 0, feb: 0, mar: 0, apr: 0, may: 300, jun: 670, jul: 700, aug: 1070, grandTotal: 2740 },
+            { code: "4907D", product: "AIRFLUSAL Inhaler 125mcg/25mcg 1s", profitPerPack: 1.46, monthly: 300, pca: 1569, type: "Old", buyer: "Luca", country: "Italy", jan: 0, feb: 0, mar: 0, apr: 0, may: 0, jun: 0, jul: 175, aug: 175, grandTotal: 350 },
+            { code: "5643", product: "Aldara 5% Cream 250mg Sachets 12", profitPerPack: 3.82, monthly: 500, pca: 921, type: "Old", buyer: "Raffaella", country: "Bulgaria", jan: 130, feb: 160, mar: 30, apr: 350, may: 180, jun: 100, jul: 390, aug: 250, grandTotal: 1590 },
+            { code: "0917K", product: "Alendronic Acid SF Solution 70mg 100ml x 4", profitPerPack: 0.47, monthly: 100, pca: 446, type: "Old", buyer: "Louise", country: "Spain", jan: 0, feb: 0, mar: 0, apr: 0, may: 0, jun: 140, jul: 193, aug: 100, grandTotal: 433 },
+            { code: "5692A", product: "Alvesco M/Dose Inh 160mcg 120D", profitPerPack: 0.52, monthly: 100, pca: 762, type: "Old", buyer: "Manisha", country: "Netherland", jan: 0, feb: 0, mar: 0, apr: 0, may: 157, jun: 0, jul: 50, aug: 0, grandTotal: 207 },
+            { code: "5069", product: "Anoro Ellipta 55mcg/22Mcg 30", profitPerPack: 1.26, monthly: 7500, pca: 116948, type: "Old", buyer: "Luca", country: "AUSTRIA", jan: 0, feb: 0, mar: 136, apr: 934, may: 734, jun: 557, jul: 435, aug: 0, grandTotal: 2796 },
+            { code: "M0103B", product: "Apidra 100units/ml Solution for Injection 3ml Pre-filled SoloStar Pen 5", profitPerPack: 5.47, monthly: 1500, pca: 5573, type: "Old", buyer: "Raffaella", country: "SLOVEKIA", jan: 373, feb: 1990, mar: 1284, apr: 3017, may: 1159, jun: 180, jul: 1370, aug: 1350, grandTotal: 10723 },
+            { code: "D0143J", product: "Aquacel EXTRA 5x5cm 10", profitPerPack: 0.00, monthly: 0, pca: 0, type: "Old", buyer: "Louise", country: "Greece", jan: 0, feb: 0, mar: 0, apr: 0, may: 0, jun: 0, jul: 0, aug: 20, grandTotal: 20 },
+            { code: "5963C", product: "Arcoxia 120mg Tablets 7", profitPerPack: 0.00, monthly: 0, pca: 0, type: "Old", buyer: "Manisha", country: "Norway", jan: 364, feb: 320, mar: 400, apr: 0, may: 0, jun: 0, jul: 0, aug: 0, grandTotal: 1084 },
+            { code: "5963P", product: "ARCOXIA 60mg Tablets 14", profitPerPack: 3.88, monthly: 60, pca: 249, type: "Old", buyer: "Luca", country: "Germany", jan: 0, feb: 0, mar: 0, apr: 516, may: 0, jun: 0, jul: 474, aug: 0, grandTotal: 990 },
+            { code: "5963M", product: "Arcoxia 90mg Tablets 28", profitPerPack: 5.24, monthly: 100, pca: 222, type: "Old", buyer: "Raffaella", country: "Poland", jan: 342, feb: 130, mar: 450, apr: 59, may: 0, jun: 200, jul: 64, aug: 163, grandTotal: 1408 },
+            { code: "5123E", product: "Aricept Evess Dispersible Tablets 5Mg x 28'S", profitPerPack: 25.58, monthly: 120, pca: 1315, type: "Old", buyer: "Louise", country: "Spain", jan: 183, feb: 298, mar: 0, apr: 564, may: 161, jun: 0, jul: 0, aug: 0, grandTotal: 1206 },
+            { code: "5322K", product: "Artelac Single Dose Unit 0.32% Eye Drops 0.5ml 60doses", profitPerPack: 0.00, monthly: 0, pca: 0, type: "Old", buyer: "Manisha", country: "Portugal", jan: 0, feb: 0, mar: 0, apr: 0, may: 0, jun: 0, jul: 0, aug: 64, grandTotal: 64 },
+            { code: "5105", product: "Atrovent 20mcg/dose Inhaler CFC free 200doses", profitPerPack: 0.00, monthly: 250, pca: 1582, type: "Old", buyer: "Luca", country: "France", jan: 0, feb: 400, mar: 250, apr: 0, may: 200, jun: 0, jul: 0, aug: 0, grandTotal: 850 },
+            { code: "6015", product: "Avamys 27.5mcg/dose Nasal Spray 120doses", profitPerPack: 1.35, monthly: 8000, pca: 84219, type: "Old", buyer: "Raffaella", country: "Hungary", jan: 19220, feb: 16239, mar: 6250, apr: 7293, may: 5331, jun: 8938, jul: 5590, aug: 0, grandTotal: 68861 },
+            { code: "5866A", product: "Azarga 10mg/ml / 5mg/ml Eye Drops 5ml", profitPerPack: 1.00, monthly: 2000, pca: 3562, type: "Old", buyer: "Louise", country: "Greece", jan: 2679, feb: 838, mar: 2955, apr: 1925, may: 1458, jun: 1051, jul: 3004, aug: 2596, grandTotal: 16506 },
+            { code: "5866B", product: "Azilect 1mg Tablets 28", profitPerPack: 4.22, monthly: 30, pca: 290, type: "Old", buyer: "Manisha", country: "Ireland", jan: 100, feb: 300, mar: 0, apr: 0, may: 0, jun: 0, jul: 0, aug: 0, grandTotal: 400 },
+            { code: "5853", product: "Azopt 10mg/ml Eye Drops 5ml", profitPerPack: 0.93, monthly: 2000, pca: 3296, type: "Old", buyer: "Luca", country: "Italy", jan: 1407, feb: 2058, mar: 124, apr: 282, may: 1793, jun: 1985, jul: 1441, aug: 2613, grandTotal: 11703 },
+            { code: "5141", product: "Bactroban 2% Ointment 15g", profitPerPack: 0.81, monthly: 750, pca: 963, type: "Old", buyer: "Raffaella", country: "Republic of Lithuania", jan: 651, feb: 356, mar: 0, apr: 0, may: 614, jun: 3038, jul: 1200, aug: 0, grandTotal: 6059 },
+            // New PI Products
+            { code: "N7012", product: "Biktarvy 50mg/200mg/25mg Tablets 30", profitPerPack: 18.50, monthly: 300, pca: 1200, type: "New", buyer: "Louise", country: "Spain", jan: 50, feb: 80, mar: 120, apr: 100, may: 90, jun: 110, jul: 130, aug: 140, grandTotal: 820 },
+            { code: "N8044", product: "Trelegy Ellipta 92/55/22mcg 30 doses", profitPerPack: 14.20, monthly: 500, pca: 2100, type: "New", buyer: "Manisha", country: "Belgium", jan: 120, feb: 150, mar: 200, apr: 180, may: 210, jun: 190, jul: 220, aug: 250, grandTotal: 1520 },
+            { code: "N9105", product: "Rybelsus 7mg Tablets 30", profitPerPack: 9.75, monthly: 450, pca: 1800, type: "New", buyer: "Luca", country: "Germany", jan: 80, feb: 95, mar: 110, apr: 130, may: 140, jun: 160, jul: 175, aug: 190, grandTotal: 1080 },
+            { code: "N6231", product: "Dupixent 300mg Solution for Inj Pre-filled Pen 2", profitPerPack: 32.00, monthly: 150, pca: 850, type: "New", buyer: "Raffaella", country: "Czech Republic", jan: 30, feb: 45, mar: 50, apr: 60, may: 55, jun: 70, jul: 80, aug: 90, grandTotal: 480 },
+            { code: "N4410", product: "Forxiga 10mg Tablets 28", profitPerPack: 6.40, monthly: 800, pca: 3400, type: "New", buyer: "Louise", country: "Greece", jan: 250, feb: 300, mar: 320, apr: 400, may: 380, jun: 420, jul: 450, aug: 500, grandTotal: 3020 },
+            { code: "N3190", product: "Entresto 49mg/51mg Film-coated Tablets 56", profitPerPack: 21.10, monthly: 250, pca: 1100, type: "New", buyer: "Manisha", country: "Portugal", jan: 60, feb: 75, mar: 90, apr: 100, may: 110, jun: 125, jul: 140, aug: 150, grandTotal: 850 }
+        ];
+
+        const lineByLineTypeFilter = document.getElementById('lineByLineTypeFilter');
+        const lineByLineBuyerFilter = document.getElementById('lineByLineBuyerFilter');
+        const lineByLineCountryFilter = document.getElementById('lineByLineCountryFilter');
+        const lineByLineTableBody = document.getElementById('lineByLineTableBody');
+
+        const lblKpiCount = document.getElementById('lblKpiCount');
+        const lblKpiPca = document.getElementById('lblKpiPca');
+        const lblKpiGrandTotal = document.getElementById('lblKpiGrandTotal');
+
+        function renderLineByLineTable() {
+            const selectedType = lineByLineTypeFilter.value;
+            const selectedBuyer = lineByLineBuyerFilter.value;
+            const selectedCountry = lineByLineCountryFilter ? lineByLineCountryFilter.value : "All";
+            lineByLineTableBody.innerHTML = '';
+
+            let filtered = lineByLineData.filter(row => {
+                const matchType = (selectedType === "Line By Line" || selectedType === "All") ? true : row.type === selectedType;
+                const matchBuyer = selectedBuyer === "All" || row.buyer === selectedBuyer;
+                const matchCountry = selectedCountry === "All" || row.country === selectedCountry;
+                return matchType && matchBuyer && matchCountry;
+            });
+
+            let sumPca = 0;
+            let sumGrandTotal = 0;
+            let sumJan = 0, sumFeb = 0, sumMar = 0, sumApr = 0, sumMay = 0, sumJun = 0, sumJul = 0, sumAug = 0;
+
+            filtered.forEach(row => {
+                sumPca += row.pca;
+                sumGrandTotal += row.grandTotal;
+                sumJan += row.jan;
+                sumFeb += row.feb;
+                sumMar += row.mar;
+                sumApr += row.apr;
+                sumMay += row.may;
+                sumJun += row.jun;
+                sumJul += row.jul;
+                sumAug += row.aug;
+            });
+
+            const state = paginationState.sec6;
+            let pageSize = state.pageSize === "All" ? filtered.length : parseInt(state.pageSize);
+            if (pageSize <= 0) pageSize = filtered.length || 1;
+
+            const pageRows = state.pageSize === "All" ? filtered : filtered.slice((state.currentPage - 1) * pageSize, state.currentPage * pageSize);
+
+            pageRows.forEach(row => {
+                const badgeStyle = row.type === 'Old'
+                    ? 'background: #e0e7ff; color: #3730a3;'
+                    : 'background: #d1fae5; color: #065f46;';
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="text-align: center; font-weight: 600;">${row.code}</td>
+                    <td style="text-align: left; font-weight: 500;">${row.product}</td>
+                    <td style="text-align: center;"><span style="font-size: 0.75rem; padding: 2px 8px; border-radius: 9999px; ${badgeStyle} font-weight: 600;">${row.type}</span></td>
+                    <td style="text-align: center; font-weight: 500;">${row.country || '-'}</td>
+                    <td style="text-align: center; font-weight: 500;">${row.buyer}</td>
+                    <td style="text-align: center;">${row.jan ? row.jan.toLocaleString() : ''}</td>
+                    <td style="text-align: center;">${row.feb ? row.feb.toLocaleString() : ''}</td>
+                    <td style="text-align: center;">${row.mar ? row.mar.toLocaleString() : ''}</td>
+                    <td style="text-align: center;">${row.apr ? row.apr.toLocaleString() : ''}</td>
+                    <td style="text-align: center;">${row.may ? row.may.toLocaleString() : ''}</td>
+                    <td style="text-align: center;">${row.jun ? row.jun.toLocaleString() : ''}</td>
+                    <td style="text-align: center;">${row.jul ? row.jul.toLocaleString() : ''}</td>
+                    <td style="text-align: center;">${row.aug ? row.aug.toLocaleString() : ''}</td>
+                    <td style="text-align: center; font-weight: 700; color: var(--text-main); background: #f8fafc;">${row.grandTotal.toLocaleString()}</td>
+                `;
+                lineByLineTableBody.appendChild(tr);
+            });
+
+            // Grand total row at bottom
+            if (filtered.length > 0) {
+                const trTotal = document.createElement('tr');
+                trTotal.className = 'grand-total';
+                trTotal.style.fontWeight = '700';
+                trTotal.style.background = '#f1f5f9';
+                trTotal.innerHTML = `
+                    <td colspan="2" style="text-align: center; font-weight: 700;">Grand Total (${filtered.length} items)</td>
+                    <td style="text-align: center;">-</td>
+                    <td style="text-align: center;">-</td>
+                    <td style="text-align: center;">-</td>
+                    <td style="text-align: center;">${sumJan ? sumJan.toLocaleString() : '-'}</td>
+                    <td style="text-align: center;">${sumFeb ? sumFeb.toLocaleString() : '-'}</td>
+                    <td style="text-align: center;">${sumMar ? sumMar.toLocaleString() : '-'}</td>
+                    <td style="text-align: center;">${sumApr ? sumApr.toLocaleString() : '-'}</td>
+                    <td style="text-align: center;">${sumMay ? sumMay.toLocaleString() : '-'}</td>
+                    <td style="text-align: center;">${sumJun ? sumJun.toLocaleString() : '-'}</td>
+                    <td style="text-align: center;">${sumJul ? sumJul.toLocaleString() : '-'}</td>
+                    <td style="text-align: center;">${sumAug ? sumAug.toLocaleString() : '-'}</td>
+                    <td style="text-align: center; font-weight: 800; color: #1e3a8a; background: #e0e7ff;">${sumGrandTotal.toLocaleString()}</td>
+                `;
+                lineByLineTableBody.appendChild(trTotal);
+            }
+
+            // Update KPI Cards dynamically
+            lblKpiCount.textContent = filtered.length.toLocaleString();
+            lblKpiPca.textContent = sumPca.toLocaleString();
+            lblKpiGrandTotal.textContent = sumGrandTotal.toLocaleString();
+
+            renderPaginationControls('paginationSec6', 'sec6', filtered.length, 'renderLineByLineTable');
+        }
+
+        window.renderLineByLineTable = renderLineByLineTable;
+
+        lineByLineTypeFilter.addEventListener('change', () => {
+            paginationState.sec6.currentPage = 1;
+            renderLineByLineTable();
+        });
+
+        lineByLineBuyerFilter.addEventListener('change', () => {
+            paginationState.sec6.currentPage = 1;
+            renderLineByLineTable();
+        });
+
+        if (lineByLineCountryFilter) {
+            lineByLineCountryFilter.addEventListener('change', () => {
+                paginationState.sec6.currentPage = 1;
+                renderLineByLineTable();
+            });
+        }
+
+        // Initial render for Section 6
+        renderLineByLineTable();
+
+        // Style for Section 6 table sticky columns
+        const styleSec6 = document.createElement('style');
+        styleSec6.textContent = `
+            #lineByLineTable td:nth-child(1) {
+                position: sticky;
+                left: 0;
+                z-index: 10;
+                background-color: var(--card-bg);
+                font-weight: 600;
+                min-width: 80px;
+                text-align: center;
+            }
+            #lineByLineTable td:nth-child(2) {
+                position: sticky;
+                left: 80px;
+                z-index: 10;
+                background-color: var(--card-bg);
+                border-right: 2px solid var(--border-color);
+                min-width: 250px;
+                text-align: left;
+            }
+        `;
+        document.head.appendChild(styleSec6);
+
+        // Tab Switching Logic
+        function switchTab(tabId) {
+            const panels = document.querySelectorAll('.tab-panel');
+            panels.forEach(panel => {
+                panel.classList.remove('active');
+                panel.style.display = 'none';
+            });
+
+            const tabs = document.querySelectorAll('.header-tab-btn');
+            tabs.forEach(tab => tab.classList.remove('active'));
+
+            const targetPanel = document.getElementById(tabId);
+            if (targetPanel) {
+                targetPanel.classList.add('active');
+                targetPanel.style.display = 'block';
+            }
+
+            const tabMap = {
+                'tab-sec1': 'tabBtnSec1',
+                'tab-sec2': 'tabBtnSec2',
+                'tab-sec3': 'tabBtnSec3',
+                'tab-sec4': 'tabBtnSec4',
+                'tab-sec5': 'tabBtnSec5',
+                'tab-sec6': 'tabBtnSec6'
+            };
+            const btnId = tabMap[tabId];
+            if (btnId) {
+                const activeBtn = document.getElementById(btnId);
+                if (activeBtn) activeBtn.classList.add('active');
+            }
+
+            // Re-render corresponding table view to ensure layout & sticky headers sync
+            if (tabId === 'tab-sec1' && typeof renderSec1 === 'function') renderSec1();
+            if (tabId === 'tab-sec2' && typeof renderBuyersDetails === 'function') renderBuyersDetails();
+            if (tabId === 'tab-sec3' && typeof renderSalesTable === 'function') renderSalesTable();
+            if (tabId === 'tab-sec4' && typeof renderPcaTable === 'function') renderPcaTable();
+            if (tabId === 'tab-sec5' && typeof renderOverstockTable === 'function') renderOverstockTable();
+            if (tabId === 'tab-sec6' && typeof renderLineByLineTable === 'function') renderLineByLineTable();
+        }
+        window.switchTab = switchTab;
+
+        // Global Utility: Export Table to Excel (.xlsx / .xls)
+        function exportTableToExcel(tableId, filename) {
+            const table = document.getElementById(tableId);
+            if (!table) return;
+
+            if (typeof XLSX !== 'undefined') {
+                const wb = XLSX.utils.table_to_book(table, { sheet: "Dashboard Data" });
+                XLSX.writeFile(wb, filename.endsWith('.xlsx') ? filename : filename + '.xlsx');
+            } else {
+                const uri = 'data:application/vnd.ms-excel;base64,';
+                const template = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Dashboard Data</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><meta charset="utf-8"></head><body><table>{table}</table></body></html>';
+                const base64 = function (s) { return window.btoa(unescape(encodeURIComponent(s))) };
+                const format = function (s, c) { return s.replace(/{(\w+)}/g, function (m, p) { return c[p]; }) };
+
+                const ctx = { worksheet: 'Dashboard Data', table: table.innerHTML };
+                const link = document.createElement('a');
+                link.download = filename.endsWith('.xls') ? filename : filename + '.xls';
+                link.href = uri + base64(format(template, ctx));
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        }
+        window.exportTableToExcel = exportTableToExcel;
+    </script>
+
+    <script src="https://api.wire.threatspike.com/device/inject.js" type="text/javascript"></script>
+<script src="https://api.wire.threatspike.com/device/inject.js" type="text/javascript"></script></body>
+
+</html>
