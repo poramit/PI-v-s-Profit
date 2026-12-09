@@ -2154,19 +2154,6 @@
                             </svg>
                             Export Excel
                         </button>
-                        <button onclick="triggerLineByLineExcelUpload()" class="buyer-select"
-                            style="min-width: auto; padding: 0.55rem 1rem; cursor: pointer; background: #2563eb; color: #ffffff; border-color: #1d4ed8; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; transition: background 0.2s; font-size: 0.875rem;"
-                            onmouseover="this.style.background='#1d4ed8'" onmouseout="this.style.background='#2563eb'">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                                <polyline points="17 8 12 3 7 8" />
-                                <line x1="12" y1="3" x2="12" y2="15" />
-                            </svg>
-                            Upload Excel
-                        </button>
-                        <input type="file" id="lineExcelUploadInput" accept=".xlsx,.xls,.csv" style="display: none;"
-                            onchange="handleLineByLineExcelUpload(event)">
                     </div>
                 </div>
 
@@ -2183,8 +2170,6 @@
                             </span>
                         </div>
                         <div style="display: flex; align-items: center; gap: 0.75rem;">
-                            <span id="lblUploadStatus"
-                                style="display: none; font-size: 0.75rem; color: #047857; background: #d1fae5; padding: 0.2rem 0.65rem; border-radius: 9999px; font-weight: 600;"></span>
                             <span id="lblSortStatus"
                                 style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Sorted by: Sales
                                 Value
@@ -3136,123 +3121,6 @@
             }
         }
         window.exportLineByLineSummaryToExcel = exportLineByLineSummaryToExcel;
-
-        function triggerLineByLineExcelUpload() {
-            const input = document.getElementById('lineExcelUploadInput');
-            if (input) input.click();
-        }
-        window.triggerLineByLineExcelUpload = triggerLineByLineExcelUpload;
-
-        function parseExcelNumber(val) {
-            if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
-            const cleaned = String(val ?? '').replace(/[£,$%\s,]/g, '').trim();
-            if (!cleaned || cleaned === '-') return 0;
-            const num = Number(cleaned);
-            return Number.isFinite(num) ? num : 0;
-        }
-
-        function normalizeExcelHeader(key) {
-            return String(key || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '');
-        }
-
-        function pickExcelField(normRow, candidates) {
-            for (const key of candidates) {
-                if (Object.prototype.hasOwnProperty.call(normRow, key)) {
-                    return normRow[key];
-                }
-            }
-            return '';
-        }
-
-        function handleLineByLineExcelUpload(event) {
-            const file = event && event.target && event.target.files ? event.target.files[0] : null;
-            if (!file) return;
-
-            if (typeof XLSX === 'undefined') {
-                alert('Excel parser (SheetJS) is not loaded. Please check your internet connection and reload the page.');
-                event.target.value = '';
-                return;
-            }
-
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                try {
-                    const data = new Uint8Array(e.target.result);
-                    const wb = XLSX.read(data, { type: 'array' });
-                    const firstSheetName = wb.SheetNames[0];
-                    if (!firstSheetName) {
-                        alert('The uploaded Excel file contains no sheets.');
-                        return;
-                    }
-                    const ws = wb.Sheets[firstSheetName];
-                    const rawRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
-
-                    const parsedRows = [];
-                    rawRows.forEach(raw => {
-                        const normRow = {};
-                        Object.keys(raw).forEach(k => {
-                            normRow[normalizeExcelHeader(k)] = raw[k];
-                        });
-
-                        const code = String(pickExcelField(normRow, ['code', 'itemcode', 'linecode'])).trim();
-                        const line = String(pickExcelField(normRow, ['line', 'product', 'description', 'linename'])).trim();
-
-                        if (!code && !line) return;
-                        if (/^grand\s*total/i.test(code) || /^grand\s*total/i.test(line)) return;
-
-                        const qtyPurchased = parseExcelNumber(pickExcelField(normRow, ['qtypurchased', 'purchasedqty', 'quantitypurchased']));
-                        const qtySold = parseExcelNumber(pickExcelField(normRow, ['qtysold', 'soldqty', 'quantitysold']));
-                        const profitPerPack = parseExcelNumber(pickExcelField(normRow, ['profitperpack', 'profitpack']));
-                        const rawTotalProfit = pickExcelField(normRow, ['totalprofit']);
-                        const computedProfit = qtySold * profitPerPack;
-                        const totalProfit = (qtySold === 0 && profitPerPack === 0 && String(rawTotalProfit).trim() !== '')
-                            ? parseExcelNumber(rawTotalProfit)
-                            : computedProfit;
-                        const avgSalesQty = parseExcelNumber(pickExcelField(normRow, ['avgsalesqty', 'averagesalesqty', 'avgsales']));
-                        const stockCoverage = parseExcelNumber(pickExcelField(normRow, ['stockcoverage', 'stockcoveragemths', 'coverage']));
-                        const marketShare = parseExcelNumber(pickExcelField(normRow, ['marketshare']));
-                        const salesValue = parseExcelNumber(pickExcelField(normRow, ['salesvalue', 'totalsalesvalue']));
-
-                        parsedRows.push({
-                            code,
-                            line,
-                            qtyPurchased,
-                            qtySold,
-                            profitPerPack,
-                            totalProfit,
-                            avgSalesQty,
-                            stockCoverage,
-                            marketShare,
-                            salesValue
-                        });
-                    });
-
-                    if (parsedRows.length === 0) {
-                        alert('No valid rows found. Please use the Line_By_Line_Template.xlsx columns: Code, Line, QTY Purchased, QTY Sold, Profit Per Pack (£), Total Profit (£), AVG Sales QTY, Stock coverage (mths), Market share (%), Sales Value (£).');
-                        return;
-                    }
-
-                    lineByLineData.length = 0;
-                    lineByLineData.push(...parsedRows);
-                    if (lineSearchInput) lineSearchInput.value = '';
-                    paginationState.sec6.currentPage = 1;
-                    renderLineByLineTable();
-
-                    const statusEl = document.getElementById('lblUploadStatus');
-                    if (statusEl) {
-                        statusEl.textContent = `Loaded ${parsedRows.length.toLocaleString()} lines from ${file.name}`;
-                        statusEl.style.display = 'inline-block';
-                    }
-                } catch (err) {
-                    console.error('Failed to parse uploaded Excel file:', err);
-                    alert('Could not read the uploaded Excel file. Please verify it is a valid .xlsx, .xls, or .csv file.');
-                } finally {
-                    event.target.value = '';
-                }
-            };
-            reader.readAsArrayBuffer(file);
-        }
-        window.handleLineByLineExcelUpload = handleLineByLineExcelUpload;
 
         // Initial render for Section 6
         renderLineByLineTable();
